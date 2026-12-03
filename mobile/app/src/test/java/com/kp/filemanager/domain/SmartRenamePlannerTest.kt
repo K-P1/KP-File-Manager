@@ -1,6 +1,6 @@
 // Path: mobile/app/src/test/java/com/kp/filemanager/domain/SmartRenamePlannerTest.kt
 // Purpose: Verify Smart Rename frequency thresholds, protection, extensions, and destination planning.
-// Last changed: 2026-12-03, add Smart Rename domain regression tests.
+// Last changed: 2026-12-03, cover codec tags, lyric sidecars, duplicate identifiers, and title spelling.
 package com.kp.filemanager.domain
 
 import kotlinx.coroutines.runBlocking
@@ -23,6 +23,41 @@ class SmartRenamePlannerTest {
         assertEquals("Midnight", SmartRenameNames.clean("www.example.com - Midnight [320kbps]", emptySet()))
         assertEquals("The Night", SmartRenameNames.clean("The Night", setOf(listOf("the"), listOf("night"))))
         assertEquals("Official Audio", SmartRenameNames.clean("Official Audio", emptySet()))
+    }
+
+    @Test
+    fun `downloader tags are removed and title spelling is preserved`() {
+        val cases = listOf(
+            "2002(MP3_160K).mp3" to "2002.mp3",
+            "2_30(MP3_160K).mp3" to "2 30.mp3",
+            "abcdefu(MP3_160K).mp3" to "abcdefu.mp3",
+            "Abracadabra(MP3_160K)_private.lrc" to "Abracadabra.lrc",
+            "Private(MP3_160K)_private.mp3" to "Private private.mp3",
+            "Personal_private.lrc" to "Personal private.lrc",
+            "Because Of You (Official HD Video)(MP3_160K).mp3" to "Because Of You.mp3",
+            "Don_t_Call_Me(MP3_160K).mp3" to "Don't Call Me.mp3",
+            "Boy_s a liar Pt. 2(MP3_160K).mp3" to "Boy's a liar Pt. 2.mp3",
+            "i_m a mess(MP3_160K).mp3" to "i'm a mess.mp3",
+            "Faded(MP3_160K)_1.mp3" to "Faded (1).mp3",
+            "Dada [Remix](MP3_160K).mp3" to "Dada [Remix].mp3",
+            "Happiest Year (Slowed Down Version)(MP3_160K).mp3" to "Happiest Year (Slowed Down Version).mp3",
+            "Dernière danse(MP3_160K).MP3" to "Dernière danse.MP3",
+            "ЗА БЫВШЕГО(MP3_160K).mp3" to "ЗА БЫВШЕГО.mp3",
+            "good 4 u(MP3_160K).mp3" to "good 4 u.mp3",
+            "Last Last(MP3_160K).mp3" to "Last Last.mp3",
+            "Track (AAC-256kbps).M4A" to "Track.M4A",
+            "Film [Official 1080p Video] (MP4 192K).MP4" to "Film.MP4",
+            "Title MP3_320K.mp3" to "Title.mp3",
+            "Title (160K Mix).flac" to "Title (160K Mix).flac",
+            "Song 160K.flac" to "Song 160K.flac",
+            "MP3.mp3" to "MP3.mp3",
+            "(MP3_160K).mp3" to "(MP3_160K).mp3",
+            "Austin (Boots Stop Workin_)(MP3_160K).mp3" to "Austin (Boots Stop Workin).mp3",
+        )
+        cases.forEach { (original, expected) ->
+            val suffix = SmartRenameNames.suffix(original)
+            assertEquals(original, expected, SmartRenameNames.clean(SmartRenameNames.stem(original), emptySet(), suffix) + suffix)
+        }
     }
 
     @Test

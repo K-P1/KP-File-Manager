@@ -1,6 +1,6 @@
 // Path: mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerScreen.kt
 // Purpose: Renders adaptive application navigation and selected file tools.
-// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
+// Last changed: 2026-12-03, expose Smart Rename preview export in the persistent top bar.
 package com.kp.filemanager.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +66,7 @@ fun FileManagerScreen(
     onPickDestination: () -> Unit,
     onPickMovieLibrary: () -> Unit,
     onPickTvLibrary: () -> Unit,
+    onExportSmartRenamePreview: () -> Unit,
     themePreference: ThemePreference,
     onThemePreferenceChange: (ThemePreference) -> Unit,
     modifier: Modifier = Modifier,
@@ -81,6 +82,7 @@ fun FileManagerScreen(
         onPickDestination = onPickDestination,
         onPickMovieLibrary = onPickMovieLibrary,
         onPickTvLibrary = onPickTvLibrary,
+        onExportSmartRenamePreview = onExportSmartRenamePreview,
         themePreference = themePreference,
         onThemePreferenceChange = onThemePreferenceChange,
         modifier = modifier,
@@ -98,6 +100,7 @@ private fun FileManagerContent(
     onPickDestination: () -> Unit,
     onPickMovieLibrary: () -> Unit,
     onPickTvLibrary: () -> Unit,
+    onExportSmartRenamePreview: () -> Unit,
     themePreference: ThemePreference,
     onThemePreferenceChange: (ThemePreference) -> Unit,
     modifier: Modifier = Modifier,
@@ -157,6 +160,11 @@ private fun FileManagerContent(
             topBar = {
                 TopAppBar(
                     title = { Text(if (isCompact) "KP File Manager" else destination.label) },
+                    actions = {
+                        if (destination == AppDestination.SMART_RENAME && uiState.canExportSmartRenamePreview) {
+                            TextButton(onClick = onExportSmartRenamePreview) { Text("Export preview") }
+                        }
+                    },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
                     ),

@@ -1,6 +1,6 @@
 // Path: mobile/app/src/main/java/com/kp/filemanager/domain/SmartRenamePlanner.kt
 // Purpose: Infer repeated filename boilerplate and create extension-preserving rename plans.
-// Last changed: 2026-12-03, add Smart Rename analysis and collision-safe planning.
+// Last changed: 2026-12-03, recognize technical media tags and preserve title spelling.
 package com.kp.filemanager.domain
 
 import java.util.Locale
@@ -11,7 +11,16 @@ internal object SmartRenameNames {
     private val word = Regex("[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)*")
     private val protected = "a an the and or of in on to for with from by is it i you me my your we our love life night day time live remix mix version edit acoustic instrumental cover part chapter episode season vol volume feat ft featuring remastered deluxe track disc album song".split(' ').toSet()
     private val stopOnly = "a an the and or of in on to for with from by is it i you me my your we our".split(' ').toSet()
-    private const val NOISE = "official\\s+(?:music\\s+)?(?:video|audio|lyrics?|visuali[sz]er)|lyrics?\\s+video|(?:free\\s+)?download|(?:high\\s+quality|hq|hd|4k|\\d{3,4}p|\\d{2,3}\\s?kbps)|(?:www\\.)?[^\\s]+\\.(?:com|net|org|ng)"
+    // A codec alone or a bare number can be a genuine title. Require a codec + bitrate.
+    private const val CODEC_RATE = """(?:mp3|mp4|m4a|aac|opus|ogg|flac|wav|webm|wma|mkv)[\s_-]+\d{2,4}\s*(?:k(?:bps)?|kb/s)"""
+    private const val NOISE = """official\s+(?:(?:music|hd|hq|4k|\d{3,4}p)\s+)*(?:video|audio|lyrics?|visuali[sz]er)|lyrics?\s+video|(?:free\s+)?download|(?:high\s+quality|hq|hd|4k|\d{3,4}p|\d{2,3}\s?kbps)|(?:www\.)?[^\s]+\.(?:com|net|org|ng)|$CODEC_RATE"""
+    private val codecRate = Regex(CODEC_RATE, RegexOption.IGNORE_CASE)
+    private val privateTail = Regex("""[_\s]+private\s*$""", RegexOption.IGNORE_CASE)
+    private val duplicateTail = Regex("""_(\d+)\s*$""")
+    private val contraction = Regex("""(?<![\p{L}\p{N}])(?:(?:don|can|won|isn|aren|wasn|weren|didn|doesn|haven|hasn|hadn|couldn|wouldn|shouldn|mustn|ain)_t|(?:i|you|he|she|it|we|they|that|what|who|there|here)_(?:m|s|re|ve|ll|d))(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
+    private val possessive = Regex("""(?<=\p{L})_s(?=[\s_])""")
+    private val bracketSpacing = Regex("""\s+([)\]}])""")
+    private val bracketOpeningSpacing = Regex("""([(\[{])\s+""")
     private val noise = Regex("(?:$NOISE)", RegexOption.IGNORE_CASE)
     private val bracket = Regex("\\(([^()]*)\\)|\\[([^\\[\\]]*)\\]|\\{([^{}]*)\\}")
     private val edgeNoise = Regex("(?:^|\\s+[-|]\\s+|\\s+)(?:$NOISE)\\s*$", RegexOption.IGNORE_CASE)
@@ -37,8 +46,22 @@ internal object SmartRenameNames {
         }
     }
 
-    fun clean(original: String, recurring: Set<List<String>>): String {
-        val withoutBrackets = bracket.replace(original) { match ->
+    fun clean(original: String, recurring: Set<List<String>>, extension: String = ""): String {
+        // Downloader suffixes are interpreted only immediately after a recognized codec block.
+        var input = original
+        val lastBracket = bracket.findAll(input).lastOrNull()
+        if (lastBracket != null && codecRate.matches(lastBracket.value.drop(1).dropLast(1).trim())) {
+            val tail = input.substring(lastBracket.range.last + 1)
+            val prefix = input.substring(0, lastBracket.range.last + 1)
+            if (extension.equals(".lrc", ignoreCase = true) && privateTail.matches(tail)) {
+                input = prefix
+            } else {
+                duplicateTail.matchEntire(tail)?.let { input = "$prefix (${it.groupValues[1]})" }
+            }
+        }
+        input = contraction.replace(input) { it.value.replace('_', '\'') }
+        input = possessive.replace(input, "'s")
+        val withoutBrackets = bracket.replace(input) { match ->
             val inside = match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }.orEmpty()
             if (noise.matches(inside.trim()) || noise.matches(normalize(inside))) " " else match.value
         }
@@ -71,8 +94,8 @@ internal object SmartRenameNames {
             text = checkNotNull(next)
         }
         text = trim(spaces.replace(text, " "))
+        text = bracketOpeningSpacing.replace(bracketSpacing.replace(text, "$1"), "$1")
         if (!word.containsMatchIn(text)) return original
-        if (text == key(text)) text = word.replace(text) { it.value.replaceFirstChar { c -> c.titlecase(Locale.ROOT) } }
         return text.takeUnless { invalid.containsMatchIn(it) || reserved.containsMatchIn(it) } ?: original
     }
 }
@@ -105,7 +128,7 @@ class SmartRenamePlanner {
             currentCoroutineContext().ensureActive()
             val original = file.fileName
             val suffix = SmartRenameNames.suffix(original)
-            val stem = SmartRenameNames.clean(SmartRenameNames.stem(original), recurring)
+            val stem = SmartRenameNames.clean(SmartRenameNames.stem(original), recurring, suffix)
             var name = stem + suffix
             if (sameTree && name.equals(original, ignoreCase = true)) name = original
             if (!sameTree || name != original) {

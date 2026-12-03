@@ -1,6 +1,6 @@
 // Path: mobile/app/src/main/java/com/kp/filemanager/MainActivity.kt
 // Purpose: Creates the regular and protected export repositories, persists folder grants and launches pickers.
-// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
+// Last changed: 2026-12-03, save Smart Rename diagnostic previews through the system document picker.
 package com.kp.filemanager
 
 import android.content.Intent
@@ -8,6 +8,11 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -82,6 +87,39 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val smartRenamePreviewPicker = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri == null) {
+            viewModel.cancelSmartRenamePreviewExport()
+        } else {
+            val context = applicationContext
+            viewModel.saveSmartRenamePreviewExport(
+                openWriter = {
+                    val stream = context.contentResolver.openOutputStream(uri, "wt")
+                        ?: throw IOException("Could not open the selected report file.")
+                    stream.bufferedWriter(Charsets.UTF_8)
+                },
+                onResult = { result ->
+                    val message = result.fold(
+                        onSuccess = { "Smart Rename preview saved." },
+                        onFailure = { "Preview export failed: ${it.message ?: "Unknown error"}" },
+                    )
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                },
+            )
+        }
+    }
+
+    private fun exportSmartRenamePreview() {
+        if (!viewModel.prepareSmartRenamePreviewExport()) return
+        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
+        try {
+            smartRenamePreviewPicker.launch("smart_rename_preview_$timestamp.txt")
+        } catch (error: Exception) {
+            viewModel.cancelSmartRenamePreviewExport()
+            Toast.makeText(this, "Could not open save picker: ${error.message ?: "Unknown error"}", Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -122,6 +160,7 @@ class MainActivity : ComponentActivity() {
                     onPickDestination = { destinationPicker.launch(null) },
                     onPickMovieLibrary = { movieLibraryPicker.launch(null) },
                     onPickTvLibrary = { tvLibraryPicker.launch(null) },
+                    onExportSmartRenamePreview = ::exportSmartRenamePreview,
                     themePreference = themePreference,
                     onThemePreferenceChange = { selected ->
                         themeName = selected.name

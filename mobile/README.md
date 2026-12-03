@@ -1,7 +1,7 @@
 <!--
 Path: mobile/README.md
 Purpose: Android setup, features and validation instructions.
-Last changed: 2026-12-03, document Smart Rename workflow and undo behavior.
+Last changed: 2026-12-03, document temporary Smart Rename diagnostic preview export.
 -->
 
 # KP File Manager for Android
@@ -44,6 +44,8 @@ Batch Rename and Find & Replace use the same preview, conflict detection, overwr
 ## Smart Rename
 
 Open Smart Rename, select a source folder, optionally select a destination folder, and set an extension filter (`*` includes all non-hidden files). The direct children of the source folder are analyzed. The preview reports repeated phrases and all proposed filenames. Tap a changed row to edit its name or skip the file; the exact original extension is mandatory. Apply only the reviewed plan. The progress bar reports scan, analysis, execution and undo progress.
+
+For temporary diagnostics, select **Export preview** in the top app bar after building a Smart Rename preview. Save the UTF-8 text report through the Android document picker. It includes every matching filename, proposed name, status, repeated phrase frequency and phrases retained or removed. It reflects the current reviewed plan, not executed changes, and does not modify media. Exported filenames may be private.
 
 The latest completed Smart Rename journal survives a normal restart, provided the document-provider grants remain valid. A subsequent successful regular file operation replaces the last undo record. See [feature details](../docs/FEATURES.md#smart-rename).
 

@@ -1,6 +1,6 @@
 # Path: desktop/tests/test_smart_rename.py
 # Purpose: Verify Smart Rename analysis, transfers, collisions, and durable undo.
-# Last changed: 2026-12-03, add regression and 400-file batch tests.
+# Last changed: 2026-12-03, cover codec tags, lyric sidecars, duplicate identifiers, and title spelling.
 import errno
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -41,6 +41,40 @@ class SmartRenameTests(unittest.TestCase):
         self.assertEqual("The Night", clean("The Night", {("the",), ("night",)}))
         self.assertEqual("Official Audio", clean("Official Audio", set()))
         self.assertEqual("Song 2", clean("Song_2", {("song",)}))
+
+    def test_downloader_tags_and_title_preservation(self):
+        from kp_file_manager.smart_rename import stem_of, suffix_of
+        cases = (
+            ('2002(MP3_160K).mp3', '2002.mp3'),
+            ('2_30(MP3_160K).mp3', '2 30.mp3'),
+            ('abcdefu(MP3_160K).mp3', 'abcdefu.mp3'),
+            ('Abracadabra(MP3_160K)_private.lrc', 'Abracadabra.lrc'),
+            ('Private(MP3_160K)_private.mp3', 'Private private.mp3'),
+            ('Personal_private.lrc', 'Personal private.lrc'),
+            ('Because Of You (Official HD Video)(MP3_160K).mp3', 'Because Of You.mp3'),
+            ('Don_t_Call_Me(MP3_160K).mp3', "Don't Call Me.mp3"),
+            ('Boy_s a liar Pt. 2(MP3_160K).mp3', "Boy's a liar Pt. 2.mp3"),
+            ('i_m a mess(MP3_160K).mp3', "i'm a mess.mp3"),
+            ('Faded(MP3_160K)_1.mp3', 'Faded (1).mp3'),
+            ('Dada [Remix](MP3_160K).mp3', 'Dada [Remix].mp3'),
+            ('Happiest Year (Slowed Down Version)(MP3_160K).mp3', 'Happiest Year (Slowed Down Version).mp3'),
+            ('Dernière danse(MP3_160K).MP3', 'Dernière danse.MP3'),
+            ('ЗА БЫВШЕГО(MP3_160K).mp3', 'ЗА БЫВШЕГО.mp3'),
+            ('good 4 u(MP3_160K).mp3', 'good 4 u.mp3'),
+            ('Last Last(MP3_160K).mp3', 'Last Last.mp3'),
+            ('Track (AAC-256kbps).M4A', 'Track.M4A'),
+            ('Film [Official 1080p Video] (MP4 192K).MP4', 'Film.MP4'),
+            ('Title MP3_320K.mp3', 'Title.mp3'),
+            ('Title (160K Mix).flac', 'Title (160K Mix).flac'),
+            ('Song 160K.flac', 'Song 160K.flac'),
+            ('MP3.mp3', 'MP3.mp3'),
+            ('(MP3_160K).mp3', '(MP3_160K).mp3'),
+            ('Austin (Boots Stop Workin_)(MP3_160K).mp3', 'Austin (Boots Stop Workin).mp3'),
+        )
+        for original, expected in cases:
+            with self.subTest(original=original):
+                suffix = suffix_of(original)
+                self.assertEqual(expected, clean(stem_of(original), set(), suffix) + suffix)
 
     def test_collision_preview_and_restart_undo(self):
         first = self.make("Sunrise [Official Audio].MP3", b"one")

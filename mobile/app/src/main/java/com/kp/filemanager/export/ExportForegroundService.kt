@@ -5,6 +5,7 @@
  */
 package com.kp.filemanager.export
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -12,6 +13,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -55,6 +57,10 @@ class ExportForegroundService : Service() {
         }
 
         fun progress(context: Context, data: ExportProgress) {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) return
+
             val title = data.stage.label
             val percent = data.percent
             val text = buildString {

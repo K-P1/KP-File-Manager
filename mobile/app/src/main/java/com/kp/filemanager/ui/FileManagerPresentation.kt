@@ -1,14 +1,19 @@
 // Path: mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerPresentation.kt
 // Purpose: Centralizes adaptive navigation, review filters and operation summaries.
-// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
+// Last changed: 2026-12-03, expose diagnostic export only for an active Smart Rename review.
 package com.kp.filemanager.ui
 
 import com.kp.filemanager.domain.OperationPlan
+import com.kp.filemanager.domain.OperationMode
 import com.kp.filemanager.domain.OperationStatus
 import com.kp.filemanager.domain.OperationType
 import com.kp.filemanager.domain.PlannedFileOperation
 import com.kp.filemanager.domain.MediaItem
 import java.util.Locale
+
+internal val FileManagerUiState.canExportSmartRenamePreview: Boolean
+    get() = !isWorking && mode == OperationMode.SMART_RENAME && activePlan?.smartRename == true &&
+        workflowState in setOf(OrganizerWorkflowState.REVIEWING, OrganizerWorkflowState.RESOLVING_CONFLICTS)
 
 enum class AppDestination(
     val label: String,

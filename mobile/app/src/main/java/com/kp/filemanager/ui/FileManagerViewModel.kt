@@ -1,6 +1,6 @@
 // Path: mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerViewModel.kt
 // Purpose: Coordinates file tool state, preview, execution, progress and undo.
-// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
+// Last changed: 2026-12-03, retain and save a diagnostic Smart Rename preview snapshot.
 package com.kp.filemanager.ui
 
 import androidx.compose.runtime.Stable
@@ -13,7 +13,11 @@ import com.kp.filemanager.domain.OperationRequest
 import com.kp.filemanager.domain.OrganizationProgress
 import com.kp.filemanager.domain.LibraryContextType
 import com.kp.filemanager.domain.PlanConflictResolver
+import com.kp.filemanager.domain.SmartRenamePreviewExport
 import java.io.IOException
+import java.io.Writer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,6 +76,42 @@ class FileManagerViewModel(
     val uiState: StateFlow<FileManagerUiState> = _uiState.asStateFlow()
     private var previewJob: Job? = null
     private var lastProgressUpdateNanos = 0L
+    private var pendingSmartRenameExport: SmartRenamePreviewExport? = null
+
+    // Capture the reviewed plan before opening the system save picker. The ViewModel
+    // survives configuration changes while the picker is open.
+    fun prepareSmartRenamePreviewExport(): Boolean {
+        val snapshot = _uiState.value
+        val plan = snapshot.activePlan ?: return false
+        if (!snapshot.canExportSmartRenamePreview) return false
+        pendingSmartRenameExport = SmartRenamePreviewExport(plan, snapshot.extensionFilter, snapshot.hasManualReviewChanges)
+        return true
+    }
+
+    fun cancelSmartRenamePreviewExport() {
+        pendingSmartRenameExport = null
+    }
+
+    fun saveSmartRenamePreviewExport(openWriter: () -> Writer, onResult: (Result<Unit>) -> Unit) {
+        val snapshot = pendingSmartRenameExport
+        pendingSmartRenameExport = null
+        if (snapshot == null) {
+            onResult(Result.failure(IOException("Preview unavailable. Refresh the preview and export again.")))
+            return
+        }
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    openWriter().use { snapshot.writeTo(it) }
+                }
+                onResult(Result.success(Unit))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                onResult(Result.failure(error))
+            }
+        }
+    }
 
     override fun selectMode(mode: OperationMode) {
         if (_uiState.value.mode == mode) return
