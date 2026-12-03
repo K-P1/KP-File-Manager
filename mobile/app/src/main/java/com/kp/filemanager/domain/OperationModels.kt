@@ -1,4 +1,6 @@
-/** mobile/app/src/main/java/com/kp/filemanager/domain/OperationModels.kt: Defines organizer contracts for routed library destinations, execution results, and cleanup-aware undo. */
+// Path: mobile/app/src/main/java/com/kp/filemanager/domain/OperationModels.kt
+// Purpose: Defines operation, scan, planning, progress and result contracts.
+// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 package com.kp.filemanager.domain
 
 import java.util.Locale
@@ -237,6 +239,9 @@ data class PlannedFileOperation(
     val status: OperationStatus = OperationStatus.READY,
     val conflicts: List<OperationConflict> = emptyList(),
     val warnings: List<String> = emptyList(),
+    val verifySourceIdentity: Boolean = false,
+    val expectedSourceSize: Long = -1,
+    val expectedSourceModified: Long = 0,
 ) {
     val sourceName: String
         get() = originalName
@@ -339,6 +344,8 @@ data class OperationPlan(
     val sourceTreeUri: String = "",
     val movieLibraryTreeUri: String? = null,
     val tvLibraryTreeUri: String? = null,
+    val smartRename: Boolean = false,
+    val repeatedPhrases: List<String> = emptyList(),
 ) {
     val hasBlockingConflicts: Boolean
         get() = operations.any(PlannedFileOperation::hasBlockingConflict)
@@ -350,6 +357,7 @@ data class OperationPlan(
 enum class OperationMode(val label: String, val supportingText: String) {
     ORGANIZE_MEDIA("Organize", "Scan and normalize movies, TV episodes, and companion files"),
     BATCH_RENAME("Batch Rename", "Rename files with a numbered pattern"),
+    SMART_RENAME("Smart Rename", "Normalize titles and remove repeated filename boilerplate"),
     FIND_AND_REPLACE("Find & Replace", "Replace or remove text in filenames"),
 }
 

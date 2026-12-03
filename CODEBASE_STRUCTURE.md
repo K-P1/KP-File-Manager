@@ -12,10 +12,10 @@ Run: python tools/map_codebase.py
 ## Repository
 
 - Name: `KP-File Manager`
-- Generated: `2026-12-03T01:24:05+01:00`
+- Generated: `2026-12-03T02:09:02+01:00`
 - Filtering: `Git tracked/unignored files`
 - Git branch: `main`
-- Git revision: `5a58187b7e27`
+- Git revision: `3c07bbb32a3c`
 
 ## Part 1: Compact File Tree
 
@@ -35,10 +35,12 @@ KP-File Manager/
 │   │       ├── gui_tk.py
 │   │       ├── paths.py
 │   │       ├── renamer.py
+│   │       ├── smart_rename.py
 │   │       ├── sorter.py
 │   │       └── utils.py
 │   ├── tests/
-│   │   └── test_core.py
+│   │   ├── test_core.py
+│   │   └── test_smart_rename.py
 │   ├── pyproject.toml
 │   ├── README.md
 │   └── run_checks.bat
@@ -66,7 +68,8 @@ KP-File Manager/
 │   │   │   │   │               │   ├── OperationExecutor.kt
 │   │   │   │   │               │   ├── OperationLogStore.kt
 │   │   │   │   │               │   ├── SafDocumentGateway.kt
-│   │   │   │   │               │   └── SafTransferStrategy.kt
+│   │   │   │   │               │   ├── SafTransferStrategy.kt
+│   │   │   │   │               │   └── SmartRenameHistory.kt
 │   │   │   │   │               ├── domain/
 │   │   │   │   │               │   ├── DirectoryScanner.kt
 │   │   │   │   │               │   ├── EmptyDirectoryCleaner.kt
@@ -77,7 +80,8 @@ KP-File Manager/
 │   │   │   │   │               │   ├── MediaPathFormatter.kt
 │   │   │   │   │               │   ├── OperationModels.kt
 │   │   │   │   │               │   ├── OperationPlanner.kt
-│   │   │   │   │               │   └── ProgressReporter.kt
+│   │   │   │   │               │   ├── ProgressReporter.kt
+│   │   │   │   │               │   └── SmartRenamePlanner.kt
 │   │   │   │   │               ├── export/
 │   │   │   │   │               │   ├── ExportForegroundService.kt
 │   │   │   │   │               │   ├── ExportJournal.kt
@@ -122,7 +126,8 @@ KP-File Manager/
 │   │   │                       │   ├── MediaIndexPipelineTest.kt
 │   │   │                       │   ├── MediaNameParserTest.kt
 │   │   │                       │   ├── MediaOrganizationTest.kt
-│   │   │                       │   └── ProgressReporterTest.kt
+│   │   │                       │   ├── ProgressReporterTest.kt
+│   │   │                       │   └── SmartRenamePlannerTest.kt
 │   │   │                       ├── export/
 │   │   │                       │   ├── ExportHistoryTest.kt
 │   │   │                       │   ├── ProtectedExportPlannerTest.kt
@@ -160,11 +165,11 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### Catalog Validation
 
-- Cataloged files: 89
-- Text/header-capable files: 88
-- Headers found: 79
-- Complete valid headers: 22
-- Files with header warnings: 66
+- Cataloged files: 94
+- Text/header-capable files: 93
+- Headers found: 84
+- Complete valid headers: 41
+- Files with header warnings: 52
 - Binary/non-UTF-8/symlink files without inspected headers: 1
 
 #### Header Warnings
@@ -173,9 +178,6 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 - `.vscode/settings.json`: Missing top-of-file metadata comment.
 - `desktop/config/categories.json`: Missing top-of-file metadata comment.
 - `desktop/pyproject.toml`: Missing top-of-file metadata comment.
-- `desktop/README.md`: Missing Path metadata.
-- `desktop/README.md`: Missing Purpose metadata.
-- `desktop/README.md`: Missing Last changed metadata.
 - `desktop/run_checks.bat`: Missing top-of-file metadata comment.
 - `desktop/src/kp_file_manager/__init__.py`: Missing Path metadata.
 - `desktop/src/kp_file_manager/__init__.py`: Missing Purpose metadata.
@@ -186,9 +188,6 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 - `desktop/src/kp_file_manager/cli.py`: Missing Path metadata.
 - `desktop/src/kp_file_manager/cli.py`: Missing Purpose metadata.
 - `desktop/src/kp_file_manager/cli.py`: Missing Last changed metadata.
-- `desktop/src/kp_file_manager/gui_qt.py`: Missing Path metadata.
-- `desktop/src/kp_file_manager/gui_qt.py`: Missing Purpose metadata.
-- `desktop/src/kp_file_manager/gui_qt.py`: Missing Last changed metadata.
 - `desktop/src/kp_file_manager/gui_tk.py`: Missing Path metadata.
 - `desktop/src/kp_file_manager/gui_tk.py`: Missing Purpose metadata.
 - `desktop/src/kp_file_manager/gui_tk.py`: Missing Last changed metadata.
@@ -210,21 +209,9 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 - `mobile/app/src/main/AndroidManifest.xml`: Missing Path metadata.
 - `mobile/app/src/main/AndroidManifest.xml`: Missing Purpose metadata.
 - `mobile/app/src/main/AndroidManifest.xml`: Missing Last changed metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/data/DocumentGateway.kt`: Missing Path metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/data/DocumentGateway.kt`: Missing Purpose metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/data/DocumentGateway.kt`: Missing Last changed metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/data/FileOperationRepository.kt`: Missing Path metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/data/FileOperationRepository.kt`: Missing Purpose metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/data/FileOperationRepository.kt`: Missing Last changed metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/data/OperationExecutor.kt`: Missing Path metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/data/OperationExecutor.kt`: Missing Purpose metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/data/OperationExecutor.kt`: Missing Last changed metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/data/OperationLogStore.kt`: Missing Path metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/data/OperationLogStore.kt`: Missing Purpose metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/data/OperationLogStore.kt`: Missing Last changed metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/data/SafDocumentGateway.kt`: Missing Path metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/data/SafDocumentGateway.kt`: Missing Purpose metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/data/SafDocumentGateway.kt`: Missing Last changed metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/data/SafTransferStrategy.kt`: Missing Path metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/data/SafTransferStrategy.kt`: Missing Purpose metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/data/SafTransferStrategy.kt`: Missing Last changed metadata.
@@ -249,36 +236,15 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 - `mobile/app/src/main/java/com/kp/filemanager/domain/MediaPathFormatter.kt`: Missing Path metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/domain/MediaPathFormatter.kt`: Missing Purpose metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/domain/MediaPathFormatter.kt`: Missing Last changed metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/domain/OperationModels.kt`: Missing Path metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/domain/OperationModels.kt`: Missing Purpose metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/domain/OperationModels.kt`: Missing Last changed metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/domain/OperationPlanner.kt`: Missing Path metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/domain/OperationPlanner.kt`: Missing Purpose metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/domain/OperationPlanner.kt`: Missing Last changed metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/domain/ProgressReporter.kt`: Missing Path metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/domain/ProgressReporter.kt`: Missing Purpose metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/domain/ProgressReporter.kt`: Missing Last changed metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/MainActivity.kt`: Missing Path metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/MainActivity.kt`: Missing Purpose metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/MainActivity.kt`: Missing Last changed metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/ui/components/KpComponents.kt`: Missing Path metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/ui/components/KpComponents.kt`: Missing Purpose metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/ui/components/KpComponents.kt`: Missing Last changed metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerPresentation.kt`: Missing Path metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerPresentation.kt`: Missing Purpose metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerPresentation.kt`: Missing Last changed metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerScreen.kt`: Missing Path metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerScreen.kt`: Missing Purpose metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerScreen.kt`: Missing Last changed metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerUiState.kt`: Missing Path metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerUiState.kt`: Missing Purpose metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerUiState.kt`: Missing Last changed metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerViewModel.kt`: Missing Path metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerViewModel.kt`: Missing Purpose metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerViewModel.kt`: Missing Last changed metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/ui/screens/FileToolScreens.kt`: Missing Path metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/ui/screens/FileToolScreens.kt`: Missing Purpose metadata.
-- `mobile/app/src/main/java/com/kp/filemanager/ui/screens/FileToolScreens.kt`: Missing Last changed metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/ui/screens/OrganizerScreen.kt`: Missing Path metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/ui/screens/OrganizerScreen.kt`: Missing Purpose metadata.
 - `mobile/app/src/main/java/com/kp/filemanager/ui/screens/OrganizerScreen.kt`: Missing Last changed metadata.
@@ -297,9 +263,6 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 - `mobile/app/src/main/res/values/styles.xml`: Missing Path metadata.
 - `mobile/app/src/main/res/values/styles.xml`: Missing Purpose metadata.
 - `mobile/app/src/main/res/values/styles.xml`: Missing Last changed metadata.
-- `mobile/app/src/test/java/com/kp/filemanager/data/OperationExecutorTest.kt`: Missing Path metadata.
-- `mobile/app/src/test/java/com/kp/filemanager/data/OperationExecutorTest.kt`: Missing Purpose metadata.
-- `mobile/app/src/test/java/com/kp/filemanager/data/OperationExecutorTest.kt`: Missing Last changed metadata.
 - `mobile/app/src/test/java/com/kp/filemanager/data/SafTransferStrategyTest.kt`: Missing Path metadata.
 - `mobile/app/src/test/java/com/kp/filemanager/data/SafTransferStrategyTest.kt`: Missing Purpose metadata.
 - `mobile/app/src/test/java/com/kp/filemanager/data/SafTransferStrategyTest.kt`: Missing Last changed metadata.
@@ -370,9 +333,8 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### `desktop/README.md`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Desktop setup, operating instructions and validation.
+- Last changed: 2026-12-03, document Smart Rename workflow and undo behavior.
 
 ### `desktop/run_checks.bat`
 
@@ -398,9 +360,8 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### `desktop/src/kp_file_manager/gui_qt.py`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Primary PyQt file-operation UI and threaded Smart Rename review, apply and undo.
+- Last changed: 2026-12-03, add threaded Smart Rename preview, apply and undo.
 
 ### `desktop/src/kp_file_manager/gui_tk.py`
 
@@ -420,6 +381,11 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 - Header warning: Missing Purpose metadata.
 - Header warning: Missing Last changed metadata.
 
+### `desktop/src/kp_file_manager/smart_rename.py`
+
+- Purpose: Analyze filename boilerplate and execute reviewed, reversible file moves.
+- Last changed: 2026-12-03, add Smart Rename and durable latest-batch history.
+
 ### `desktop/src/kp_file_manager/sorter.py`
 
 - Header warning: Missing Path metadata.
@@ -438,10 +404,15 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 - Header warning: Missing Purpose metadata.
 - Header warning: Missing Last changed metadata.
 
+### `desktop/tests/test_smart_rename.py`
+
+- Purpose: Verify Smart Rename analysis, transfers, collisions, and durable undo.
+- Last changed: 2026-12-03, add regression and 400-file batch tests.
+
 ### `docs/FEATURES.md`
 
 - Purpose: Feature overview for the desktop and Android applications.
-- Last changed: 2026-11-24, update protected export performance and undo documentation.
+- Last changed: 2026-12-03, document Smart Rename workflow and undo behavior.
 
 ### `docs/PROTECTED_EXPORT.md`
 
@@ -476,21 +447,18 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### `mobile/app/src/main/java/com/kp/filemanager/data/DocumentGateway.kt`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Defines document access, mutation and Smart Rename journal contracts.
+- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/data/FileOperationRepository.kt`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Builds file operation plans, orchestrates execution, progress and undo.
+- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/data/OperationExecutor.kt`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Executes approved plans and maintains retryable undo journals.
+- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/data/OperationLogStore.kt`
 
@@ -500,15 +468,19 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### `mobile/app/src/main/java/com/kp/filemanager/data/SafDocumentGateway.kt`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Implements cached SAF discovery and guarded file mutations.
+- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/data/SafTransferStrategy.kt`
 
 - Header warning: Missing Path metadata.
 - Header warning: Missing Purpose metadata.
 - Header warning: Missing Last changed metadata.
+
+### `mobile/app/src/main/java/com/kp/filemanager/data/SmartRenameHistory.kt`
+
+- Purpose: Persist the latest Smart Rename undo journal in private app storage.
+- Last changed: 2026-12-03, add atomic history serialization for completed SAF mutations.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/domain/DirectoryScanner.kt`
 
@@ -554,21 +526,24 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### `mobile/app/src/main/java/com/kp/filemanager/domain/OperationModels.kt`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Defines operation, scan, planning, progress and result contracts.
+- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/domain/OperationPlanner.kt`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Builds organization and file-tool plans and resolves destination conflicts.
+- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/domain/ProgressReporter.kt`
 
 - Header warning: Missing Path metadata.
 - Header warning: Missing Purpose metadata.
 - Header warning: Missing Last changed metadata.
+
+### `mobile/app/src/main/java/com/kp/filemanager/domain/SmartRenamePlanner.kt`
+
+- Purpose: Infer repeated filename boilerplate and create extension-preserving rename plans.
+- Last changed: 2026-12-03, add Smart Rename analysis and collision-safe planning.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/export/ExportForegroundService.kt`
 
@@ -607,9 +582,8 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### `mobile/app/src/main/java/com/kp/filemanager/MainActivity.kt`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Creates the regular and protected export repositories, persists folder grants and launches pickers.
+- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/ui/components/KpComponents.kt`
 
@@ -619,15 +593,13 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerPresentation.kt`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Centralizes adaptive navigation, review filters and operation summaries.
+- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerScreen.kt`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Renders adaptive application navigation and selected file tools.
+- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerUiState.kt`
 
@@ -637,15 +609,13 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerViewModel.kt`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Coordinates file tool state, preview, execution, progress and undo.
+- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/ui/screens/FileToolScreens.kt`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Renders Batch Rename, Smart Rename and Find & Replace with review and confirmation.
+- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/ui/screens/OrganizerScreen.kt`
 
@@ -685,9 +655,8 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### `mobile/app/src/test/java/com/kp/filemanager/data/OperationExecutorTest.kt`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Verifies approved execution, failure isolation, persistent journal recreation and retryable undo.
+- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 
 ### `mobile/app/src/test/java/com/kp/filemanager/data/SafTransferStrategyTest.kt`
 
@@ -736,6 +705,11 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 - Header warning: Missing Path metadata.
 - Header warning: Missing Purpose metadata.
 - Header warning: Missing Last changed metadata.
+
+### `mobile/app/src/test/java/com/kp/filemanager/domain/SmartRenamePlannerTest.kt`
+
+- Purpose: Verify Smart Rename frequency thresholds, protection, extensions, and destination planning.
+- Last changed: 2026-12-03, add Smart Rename domain regression tests.
 
 ### `mobile/app/src/test/java/com/kp/filemanager/export/ExportHistoryTest.kt`
 
@@ -807,7 +781,7 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 ### `mobile/README.md`
 
 - Purpose: Android setup, features and validation instructions.
-- Last changed: 2026-11-24, update protected export performance and undo documentation.
+- Last changed: 2026-12-03, document Smart Rename workflow and undo behavior.
 
 ### `mobile/run_checks.bat`
 
@@ -822,7 +796,7 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 ### `README.md`
 
 - Purpose: Workspace overview and operating instructions.
-- Last changed: 2026-11-24, update protected export performance and undo documentation.
+- Last changed: 2026-12-03, document Smart Rename workflow and undo behavior.
 
 ### `tools/codebase_packager.py`
 
@@ -847,16 +821,16 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### Repository Statistics
 
-- Files: 89
+- Files: 94
 - Directories: 42
-- Kotlin/Java source files: 50
+- Kotlin/Java source files: 53
 - SQLDelight files: 0
-- Text lines: 15,961
+- Text lines: 17,026
 
 #### File Types
 
-- `.kt`: 47
-- `.py`: 13
+- `.kt`: 50
+- `.py`: 15
 - `.md`: 6
 - `.xml`: 5
 - `.bat`: 3

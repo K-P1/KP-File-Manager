@@ -1,4 +1,6 @@
-/** mobile/app/src/main/java/com/kp/filemanager/data/OperationExecutor.kt: Executes plans and performs retryable two-phase undo with cleanup of app-created output folders. */
+// Path: mobile/app/src/main/java/com/kp/filemanager/data/OperationExecutor.kt
+// Purpose: Executes approved plans and maintains retryable undo journals.
+// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 package com.kp.filemanager.data
 
 import com.kp.filemanager.domain.OperationFailure
@@ -17,8 +19,9 @@ class OperationExecutor(
     private val gateway: DocumentMutationGateway,
     private val cleaner: EmptyDirectoryCleaner = EmptyDirectoryCleaner(gateway),
     private val nanoTime: () -> Long = System::nanoTime,
+    private val smartHistory: SmartRenameJournalStore? = null,
 ) {
-    private var lastJournal: UndoJournal? = null
+    private var lastJournal: UndoJournal? = smartHistory?.load()
 
     fun execute(
         plan: OperationPlan,
@@ -45,6 +48,7 @@ class OperationExecutor(
                 progressReporter?.completeItem(operation.operationType, failed = true)
                 return@forEach
             }
+            val previousMutationCount = mutations.size
             var prepared: PreparedDirectory? = null
             try {
                 val destinationKey = DestinationDirectoryKey(
@@ -59,7 +63,7 @@ class OperationExecutor(
                 val mutation = gateway.apply(operation, prepared.uri)
                     .copy(
                         createdDirectoryUris = prepared.createdDirectoryUris,
-                        beforeTreeUri = plan.mediaIndex?.treeUri.orEmpty(),
+                        beforeTreeUri = plan.mediaIndex?.treeUri ?: plan.sourceTreeUri,
                         beforeParentPath = operation.sourcePath.substringBeforeLast('/', ""),
                     )
                 mutations += mutation
@@ -94,6 +98,11 @@ class OperationExecutor(
                 failures += OperationFailure(operation, "The document provider could not complete this change.")
                 progressReporter?.completeItem(operation.operationType, failed = true)
             }
+            if (plan.smartRename && mutations.size > previousMutationCount) {
+                // Save each successful change before starting the next SAF mutation.
+                lastJournal = UndoJournal(plan, mutations.toList(), createdDirectoryUris.toList())
+                smartHistory?.save(lastJournal)
+            }
         }
         val organizationDurationMillis = nanosToMillis(nanoTime() - organizationStarted)
 
@@ -103,6 +112,7 @@ class OperationExecutor(
                 mutations = mutations,
                 createdDirectoryUris = createdDirectoryUris,
             )
+            if (!plan.smartRename) smartHistory?.save(null)
         }
         val completedBySource = completed.associateBy(PlannedFileOperation::sourceUri)
         val failuresBySource = failures.associateBy { it.operation.sourceUri }
@@ -154,17 +164,21 @@ class OperationExecutor(
         )
     }
 
-    fun undoLast(): OperationResult {
+    fun undoLast(progressReporter: ProgressReporter? = null): OperationResult {
         val journal = lastJournal
             ?: return OperationResult(OperationPlan("", emptyList()))
         val restored = mutableListOf<PlannedFileOperation>()
         val failures = mutableListOf<OperationFailure>()
         val remainingMutations = mutableListOf<DocumentMutation>()
+        val pending = journal.mutations.toMutableList()
+        progressReporter?.begin(OrganizationPhase.RENAMING, pending.size)
 
         journal.mutations.asReversed().forEach { mutation ->
+            progressReporter?.currentItem(mutation.afterName)
             try {
                 gateway.undo(mutation)
                 restored += mutation.operation.copy(status = OperationStatus.COMPLETED)
+                pending.remove(mutation)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: SecurityException) {
@@ -183,6 +197,11 @@ class OperationExecutor(
                 remainingMutations += mutation
                 failures += OperationFailure(mutation.operation, "The document provider could not restore this file.")
             }
+            if (journal.plan.smartRename && mutation !in pending) {
+                lastJournal = journal.copy(mutations = pending.toList())
+                smartHistory?.save(lastJournal)
+            }
+            progressReporter?.completeItem(mutation.operation.operationType, failed = mutation in remainingMutations)
         }
 
         val cleanupResult = if (remainingMutations.isEmpty()) {
@@ -200,6 +219,8 @@ class OperationExecutor(
         } else {
             null
         }
+        if (journal.plan.smartRename) smartHistory?.save(lastJournal)
+        progressReporter?.complete()
         return OperationResult(
             plan = journal.plan,
             completedOperations = restored,
@@ -258,12 +279,6 @@ class OperationExecutor(
             deletedCount = deletedCount,
         )
     }
-
-    private data class UndoJournal(
-        val plan: OperationPlan,
-        val mutations: List<DocumentMutation>,
-        val createdDirectoryUris: List<String>,
-    )
 
     private data class CreatedDirectoryCleanupResult(
         val remainingUris: List<String>,

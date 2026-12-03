@@ -1,10 +1,13 @@
-/** mobile/app/src/main/java/com/kp/filemanager/data/DocumentGateway.kt: Defines read-only tree discovery and exact, overwrite-safe document mutations behind testable boundaries; refactored for media organization. */
+// Path: mobile/app/src/main/java/com/kp/filemanager/data/DocumentGateway.kt
+// Purpose: Defines document access, mutation and Smart Rename journal contracts.
+// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 package com.kp.filemanager.data
 
 import com.kp.filemanager.domain.DocumentTreeSource
 import com.kp.filemanager.domain.DirectoryCleanupGateway
 import com.kp.filemanager.domain.ProviderOperationCounters
 import com.kp.filemanager.domain.PlannedFileOperation
+import com.kp.filemanager.domain.OperationPlan
 
 data class PreparedDirectory(
     val uri: String,
@@ -22,6 +25,8 @@ data class DocumentMutation(
     val operation: PlannedFileOperation,
     val beforeTreeUri: String = "",
     val beforeParentPath: String = "",
+    val afterSize: Long = -1,
+    val afterModified: Long = 0,
 )
 
 interface DocumentMutationGateway : DirectoryCleanupGateway {
@@ -37,4 +42,16 @@ interface DocumentMutationGateway : DirectoryCleanupGateway {
 
 interface DocumentGateway : DocumentTreeSource, DocumentMutationGateway {
     fun displayName(treeUri: String): String
+}
+
+/** Journal of successfully completed mutations; never an executable preview. */
+data class UndoJournal(
+    val plan: OperationPlan,
+    val mutations: List<DocumentMutation>,
+    val createdDirectoryUris: List<String>,
+)
+
+interface SmartRenameJournalStore {
+    fun load(): UndoJournal?
+    fun save(journal: UndoJournal?)
 }

@@ -1,7 +1,7 @@
 <!--
 Path: docs/FEATURES.md
 Purpose: Feature overview for the desktop and Android applications.
-Last changed: 2026-11-24, update protected export performance and undo documentation.
+Last changed: 2026-12-03, document Smart Rename workflow and undo behavior.
 -->
 
 # KP File Manager features
@@ -54,9 +54,20 @@ Batch renaming can use unique random numbers instead of a simple sequence. The s
 
 The **Music** option processes MP3 files.
 
-On Android, it uses the embedded track number, artist, and title when all needed tag information is available, producing names such as `01. Artist - Song.mp3`. If that information is incomplete, it cleans up the existing filename by replacing underscores with spaces and removing extra spaces.
+The existing desktop music tool replaces underscores with spaces and removes extra whitespace. It does not currently construct names from embedded MP3 tags. Android provides the separate Smart Rename tool described below.
 
-On the current desktop app, music renaming uses that filename-cleanup fallback: it replaces underscores with spaces and removes extra spaces. It does not currently apply embedded MP3 tags to construct the name.
+### Smart Rename
+
+Available in the primary PyQt desktop interface and the native Android app. It is filename-based, works offline, and does not read or change embedded audio tags, media contents, or the final filename extension (including its original case).
+
+1. Select the source folder and optionally an existing destination. Leave the destination empty to rename in place.
+2. Choose `*` for all non-hidden files, or one extension to restrict the batch. Only direct child files are analyzed.
+3. Review the frequency report and the full list of proposed changes. A case-insensitive word or contiguous phrase of one to four words is flagged when it occurs in strictly more than 20% of matching files, counting each file once and requiring at least two files.
+4. Recognizable boilerplate such as official audio/video labels, bracketed quality tags and common website suffixes/prefixes is removed. Repeated unprotected edge phrases are considered for removal; common title words, numeric identifiers and version markers (live, remix, acoustic, etc.) are protected from frequency-based removal. Underscores, some dotted separators and excess spacing are normalized; all-lowercase proposed titles receive initial capitalization. Case-only in-place changes are left unchanged for provider compatibility.
+5. Review every change before applying. Desktop allows deselecting rows; Android also supports editing proposed filenames without changing the extension. Collision suffixes such as `(2)` preserve distinct files. No existing file is intentionally overwritten. A moved file may keep its name if no cleanup is needed.
+6. Apply the reviewed plan. Progress is reported during analysis and each file operation. Undo reverses recorded transfers, refuses occupied restore paths, and retains failed restores for retry.
+
+The frequency rule is a heuristic, not proof of a real title: repeated artists, shared title words and legitimate series names can look like boilerplate. Review the proposed names before applying. The desktop Smart Rename journal is stored in `desktop/runtime/smart_rename_history.json` and supports undoing the newest batch first. Android stores its latest Smart Rename undo journal in private app storage; a later successful regular file operation replaces the latest record. A process kill between a storage mutation and journal persistence, missing permissions, provider behavior or external file changes can require manual recovery. Back up valuable media first.
 
 ### Find and replace text in filenames
 
@@ -68,8 +79,8 @@ The text to find is required. Leave the replacement blank to remove the matching
 
 Both apps have a review step that does not change files.
 
-- On Android, the app shows a list of planned moves and renames on screen, showing up to 30 changes at once.
-- On the desktop app, the review is written to `desktop/runtime/operation_logs.txt`. The app tells you where to find the log when the review finishes.
+- On Android, the app shows a list of planned moves and renames on screen, showing up to 30 changes at once for the original file tools; Smart Rename shows the full list.
+- On the desktop app, the review is written to `desktop/runtime/operation_logs.txt`. The app tells you where to find the log when the review finishes. Smart Rename uses an on-screen review instead.
 
 Use this step to check the destination folders and new names before selecting **Apply changes**.
 
@@ -81,7 +92,7 @@ Android shows an operation status and reports failed items without hiding the fi
 
 Both versions can try to reverse changes made during the current app session. Undo moves files back to their original location and restores prior names when the affected files are still available.
 
-Undo is not permanent history: it is cleared when the app is closed, and it can fail if files were moved, renamed, deleted, or blocked outside the app after the original operation.
+The original regular tools have session-only undo; Smart Rename persists undo records as described above. Undo can fail if files were moved, renamed, deleted, or blocked outside the app after the original operation.
 
 ### Keep timestamps on desktop renames
 
@@ -90,8 +101,8 @@ When the desktop GUI applies a batch, music, or find-and-replace rename, it reco
 ## How to use the app
 
 1. Choose the source folder containing the files you want to process.
-2. Choose **Sort**, **Batch**, **Music**, or **Replace**.
-3. Set any options for that operation. For sorting, choosing a destination is optional; leaving it empty uses the source folder.
+2. Choose the available operation, including **Smart Rename** for filename cleanup.
+3. Set any options for that operation. For sorting and Smart Rename, choosing a destination is optional; leaving it empty uses the source folder.
 4. Select **Review changes** and inspect the plan.
 5. Select **Apply changes** only when the plan looks right.
 6. Use **Undo** before closing the app if you need to reverse the most recent session changes.
@@ -104,7 +115,7 @@ The desktop app works with normal local folders. It has a PyQt graphical interfa
 
 ### Android
 
-The Android app uses Android's system folder picker. You grant it access to the folder you select; it does not need root access, broad storage permission, a separate file-manager app, or network access. Android remembers the folder permission, but undo history still lasts only for the current session.
+The Android app uses Android's system folder picker. You grant it access to the folder you select; it does not need root access, broad storage permission, a separate file-manager app, or network access. Android remembers folder permission. Smart Rename persists its latest journal; other regular undo history lasts only for the current session.
 
 For media organization, the output root defaults to the selected source folder. A different output root can be selected before scanning; configured Movies and TV folder paths are reused when present and created when missing. Existing Movies and TV library folders can also be selected separately, which is useful when Android does not allow their shared storage root to be selected.
 

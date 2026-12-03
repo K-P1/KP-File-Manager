@@ -1,4 +1,6 @@
-/** mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerPresentation.kt: Centralizes destinations, review filters, and operation summaries for the adaptive UI; created for the UI refactor. */
+// Path: mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerPresentation.kt
+// Purpose: Centralizes adaptive navigation, review filters and operation summaries.
+// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 package com.kp.filemanager.ui
 
 import com.kp.filemanager.domain.OperationPlan
@@ -15,6 +17,7 @@ enum class AppDestination(
     ORGANIZE("Organize Media", "Organize"),
     PROTECTED_EXPORT("Protected Export", "Export"),
     BATCH_RENAME("Batch Rename", "Rename"),
+    SMART_RENAME("Smart Rename", "Smart"),
     FIND_AND_REPLACE("Find & Replace", "Replace"),
     SETTINGS("Settings");
 

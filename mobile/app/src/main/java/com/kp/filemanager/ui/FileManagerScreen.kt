@@ -1,4 +1,6 @@
-/** mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerScreen.kt: Hosts the adaptive app shell and routes source, output-root, and library-folder selection. */
+// Path: mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerScreen.kt
+// Purpose: Renders adaptive application navigation and selected file tools.
+// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 package com.kp.filemanager.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,6 +50,7 @@ import com.kp.filemanager.domain.OperationMode
 import com.kp.filemanager.export.ProtectedExportViewModel
 import com.kp.filemanager.export.ProtectedExportUiState
 import com.kp.filemanager.export.ProtectedExportScreen
+import com.kp.filemanager.ui.screens.SmartRenameScreen
 import com.kp.filemanager.ui.screens.BatchRenameScreen
 import com.kp.filemanager.ui.screens.FindAndReplaceScreen
 import com.kp.filemanager.ui.screens.OrganizerScreen
@@ -103,6 +107,16 @@ private fun FileManagerContent(
     var pendingDestinationName by rememberSaveable { mutableStateOf<String?>(null) }
     val destination = AppDestination.entries.first { it.name == destinationName }
     val isAnyWorking = uiState.isWorking || exportState.isWorking
+    LaunchedEffect(destination) {
+        // A saved navigation destination can outlive a recreated ViewModel.
+        when (destination) {
+            AppDestination.ORGANIZE -> actions.selectMode(OperationMode.ORGANIZE_MEDIA)
+            AppDestination.BATCH_RENAME -> actions.selectMode(OperationMode.BATCH_RENAME)
+            AppDestination.SMART_RENAME -> actions.selectMode(OperationMode.SMART_RENAME)
+            AppDestination.FIND_AND_REPLACE -> actions.selectMode(OperationMode.FIND_AND_REPLACE)
+            else -> Unit
+        }
+    }
 
     val requestSourceFolder = {
         if (uiState.sourceUri == null) {
@@ -119,6 +133,7 @@ private fun FileManagerContent(
                 AppDestination.ORGANIZE -> actions.selectMode(OperationMode.ORGANIZE_MEDIA)
                 AppDestination.PROTECTED_EXPORT -> Unit
                 AppDestination.BATCH_RENAME -> actions.selectMode(OperationMode.BATCH_RENAME)
+                AppDestination.SMART_RENAME -> actions.selectMode(OperationMode.SMART_RENAME)
                 AppDestination.FIND_AND_REPLACE -> actions.selectMode(OperationMode.FIND_AND_REPLACE)
                 AppDestination.SETTINGS -> Unit
             }
@@ -298,6 +313,13 @@ private fun DestinationContent(
                 onPickSource = onPickSource,
                 modifier = Modifier.fillMaxSize(),
             )
+            AppDestination.SMART_RENAME -> SmartRenameScreen(
+                uiState = uiState,
+                actions = actions,
+                onPickSource = onPickSource,
+                onPickDestination = onPickDestination,
+                modifier = Modifier.fillMaxSize(),
+            )
             AppDestination.FIND_AND_REPLACE -> FindAndReplaceScreen(
                 uiState = uiState,
                 actions = actions,
@@ -426,6 +448,7 @@ private fun AppDestination.icon(): ImageVector = when (this) {
     AppDestination.ORGANIZE -> Icons.Outlined.FolderOpen
     AppDestination.PROTECTED_EXPORT -> Icons.Outlined.FolderSpecial
     AppDestination.BATCH_RENAME -> Icons.Outlined.Edit
+    AppDestination.SMART_RENAME -> Icons.Outlined.Edit
     AppDestination.FIND_AND_REPLACE -> Icons.Outlined.FindReplace
     AppDestination.SETTINGS -> Icons.Outlined.Settings
 }

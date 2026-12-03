@@ -1,4 +1,6 @@
-/** mobile/app/src/test/java/com/kp/filemanager/data/OperationExecutorTest.kt: Verifies execution, failure isolation, and two-phase undo cleanup; last changed for cleanup-only retries. */
+// Path: mobile/app/src/test/java/com/kp/filemanager/data/OperationExecutorTest.kt
+// Purpose: Verifies approved execution, failure isolation, persistent journal recreation and retryable undo.
+// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 package com.kp.filemanager.data
 
 import com.kp.filemanager.domain.DocumentEntry
@@ -16,6 +18,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OperationExecutorTest {
+    @Test
+    fun `smart rename journal survives executor recreation and clears after undo`() {
+        val store = object : SmartRenameJournalStore {
+            var saved: UndoJournal? = null
+            override fun load() = saved
+            override fun save(journal: UndoJournal?) { saved = journal }
+        }
+        val gateway = FakeMutationGateway(existingSources = mutableSetOf("source-a", "source-b"))
+        val executor = OperationExecutor(gateway, smartHistory = store)
+        val result = executor.execute(plan(operation("source-a", "A.mkv"), operation("source-b", "B.mkv")).copy(smartRename = true))
+        assertEquals(2, result.completedCount)
+        assertEquals(2, store.saved?.mutations?.size)
+        val reopened = OperationExecutor(gateway, smartHistory = store)
+        assertTrue(reopened.canUndo())
+        assertEquals(2, reopened.undoLast().completedCount)
+        assertFalse(reopened.canUndo())
+        assertEquals(null, store.saved)
+    }
+
     @Test
     fun `executor applies the approved plan without reparsing and isolates failures`() {
         val gateway = FakeMutationGateway(existingSources = mutableSetOf("source-a", "source-b"))

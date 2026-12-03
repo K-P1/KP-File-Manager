@@ -1,7 +1,10 @@
-/** mobile/app/src/main/java/com/kp/filemanager/data/FileOperationRepository.kt: Orchestrates indexed planning across output roots, conflict checks, execution, cleanup, metrics, and undo. */
+// Path: mobile/app/src/main/java/com/kp/filemanager/data/FileOperationRepository.kt
+// Purpose: Builds file operation plans, orchestrates execution, progress and undo.
+// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 package com.kp.filemanager.data
 
 import android.util.Log
+import com.kp.filemanager.domain.SmartRenamePlanner
 import com.kp.filemanager.domain.BatchRenameRequest
 import com.kp.filemanager.domain.ConflictDetector
 import com.kp.filemanager.domain.DirectoryScanner
@@ -47,6 +50,7 @@ interface FileOperationRepository {
     ): Result<OperationResult>
 
     suspend fun undoLast(): Result<OperationResult>
+    suspend fun undoLast(onProgress: (OrganizationProgress) -> Unit): Result<OperationResult> = undoLast()
     suspend fun folderName(treeUri: String): String
     fun canUndo(): Boolean
 }
@@ -121,6 +125,14 @@ class DefaultFileOperationRepository(
                 )
                 revalidateExternalDestinations(initialPlan)
             }
+            OperationMode.SMART_RENAME -> SmartRenamePlanner().plan(
+                files = sourceScan.files,
+                sourceTree = request.sourceTreeUri,
+                destinationTree = destinationTree,
+                destinationNames = gateway.children(gateway.root(destinationTree).uri).mapTo(mutableSetOf()) { it.name },
+                extensionFilter = request.extensionFilter,
+                reporter = reporter,
+            ).copy(scanWarnings = sourceScan.warnings)
             OperationMode.BATCH_RENAME -> OperationPlan(
                 destinationTreeUri = request.sourceTreeUri,
                 operations = toolPlanner.planBatchRename(
@@ -232,8 +244,10 @@ class DefaultFileOperationRepository(
         )
     }
 
-    override suspend fun undoLast(): Result<OperationResult> = storageResult {
-        val result = executor.undoLast()
+    override suspend fun undoLast(): Result<OperationResult> = undoLast {}
+
+    override suspend fun undoLast(onProgress: (OrganizationProgress) -> Unit): Result<OperationResult> = storageResult {
+        val result = executor.undoLast(ProgressReporter(onProgress))
         logStore.replace(
             operation = "UNDO",
             lines = buildList {

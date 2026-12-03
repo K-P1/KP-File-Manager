@@ -1,4 +1,6 @@
-/** mobile/app/src/main/java/com/kp/filemanager/data/SafDocumentGateway.kt: Implements cached SAF discovery and safe mutations; last changed to refresh parent listings during exhaustive empty-folder cleanup. */
+// Path: mobile/app/src/main/java/com/kp/filemanager/data/SafDocumentGateway.kt
+// Purpose: Implements cached SAF discovery and guarded file mutations.
+// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 package com.kp.filemanager.data
 
 import android.content.ContentResolver
@@ -97,6 +99,14 @@ class SafDocumentGateway(context: Context) : DocumentGateway {
         val sourceParent = Uri.parse(operation.sourceParentUri)
         val targetParent = Uri.parse(targetParentUri)
         invalidateChildren(targetParent)
+        if (operation.verifySourceIdentity) {
+            val current = requireNotNull(queryDocument(source)) { "The source file no longer exists." }
+            check(!current.isDirectory && current.name == operation.originalName &&
+                (operation.expectedSourceSize < 0 || current.size == operation.expectedSourceSize) &&
+                (operation.expectedSourceModified <= 0 || current.lastModified == operation.expectedSourceModified)) {
+                "The source file changed since preview. Refresh the preview."
+            }
+        }
         check(findChildrenByName(targetParent, operation.newName).isEmpty()) {
             "A destination file with this name already exists."
         }
@@ -115,6 +125,7 @@ class SafDocumentGateway(context: Context) : DocumentGateway {
         }
         invalidateChildren(sourceParent)
         invalidateChildren(targetParent)
+        val after = if (operation.verifySourceIdentity) runCatching { queryDocument(afterUri) }.getOrNull() else null
         return DocumentMutation(
             beforeUri = operation.sourceUri,
             beforeParentUri = operation.sourceParentUri,
@@ -124,12 +135,26 @@ class SafDocumentGateway(context: Context) : DocumentGateway {
             afterName = operation.newName,
             createdDirectoryUris = emptyList(),
             operation = operation,
+            afterSize = after?.size ?: -1,
+            afterModified = after?.lastModified ?: 0,
         )
     }
 
     override fun undo(mutation: DocumentMutation) {
         val current = Uri.parse(mutation.afterUri)
         val currentParent = Uri.parse(mutation.afterParentUri)
+        if (mutation.operation.verifySourceIdentity) {
+            val record = requireNotNull(queryDocument(current)) { "The renamed file no longer exists." }
+            check(!record.isDirectory && record.name == mutation.afterName &&
+                (mutation.afterSize < 0 || mutation.afterSize == record.size) &&
+                (mutation.afterModified <= 0 || mutation.afterModified == record.lastModified)) {
+                "The renamed file changed after the operation and was not restored."
+            }
+            invalidateChildren(currentParent)
+            check(documentExistsInParent(mutation.afterUri, mutation.afterParentUri)) {
+                "The renamed file is no longer in its recorded folder."
+            }
+        }
         var recreatedParent: PreparedDirectory? = null
         val originalParent = if (documentExists(mutation.beforeParentUri)) {
             Uri.parse(mutation.beforeParentUri)
@@ -146,6 +171,7 @@ class SafDocumentGateway(context: Context) : DocumentGateway {
 
         try {
             check(documentExists(mutation.afterUri)) { "The organized file no longer exists." }
+            invalidateChildren(originalParent)
             check(findChildrenByName(originalParent, mutation.beforeName).isEmpty()) {
                 "The original path is now occupied."
             }

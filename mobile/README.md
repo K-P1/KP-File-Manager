@@ -1,7 +1,7 @@
 <!--
 Path: mobile/README.md
 Purpose: Android setup, features and validation instructions.
-Last changed: 2026-11-24, update protected export performance and undo documentation.
+Last changed: 2026-12-03, document Smart Rename workflow and undo behavior.
 -->
 
 # KP File Manager for Android
@@ -27,7 +27,7 @@ The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
 ## Core workflow
 
 1. Choose a source folder using Android’s system picker.
-2. Select Organize, Batch Rename, or Find & Replace.
+2. Select Organize, Smart Rename, Batch Rename, or Find & Replace.
 3. For organization, keep the source folder as the default output root or choose another output root.
 4. Optionally choose existing Movies and TV library folders directly; otherwise their configured paths are created or reused under the output root.
 5. Configure the remaining scan or filename options.
@@ -35,11 +35,17 @@ The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
 7. Apply the retained plan only after conflicts are resolved.
 8. Use Undo before closing the app to restore successful changes and remove empty folders created by the operation.
 
-Media organization recursively scans to a configurable depth (default 4), detects movies, TV episodes, subtitles, artwork, and NFO metadata, then proposes normalized `Movies/` and `TV Shows/` paths. Existing destination folders are reused and missing paths are created. Direct library overrides place normalized content relative to the selected Movies or TV folder, avoiding duplicate library-name nesting. Scanning and preview never mutate files. Folder grants are persisted by Android, while undo history intentionally remains in memory for the current app session.
+Media organization recursively scans to a configurable depth (default 4), detects movies, TV episodes, subtitles, artwork, and NFO metadata, then proposes normalized `Movies/` and `TV Shows/` paths. Existing destination folders are reused and missing paths are created. Direct library overrides place normalized content relative to the selected Movies or TV folder, avoiding duplicate library-name nesting. Scanning and preview never mutate files. Folder grants are persisted by Android. Smart Rename persists the latest undo journal in private app storage; other regular tools retain their existing session-only undo.
 
 Undo restores files before it cleans destination folders. Only folders created by that operation are considered, and they are removed only while empty. If a provider temporarily refuses cleanup, the app keeps a cleanup-only retry available instead of attempting to restore the same file twice.
 
-Batch Rename and Find & Replace use the same preview, conflict detection, overwrite protection, execution, and undo infrastructure. Generic category sorting and MP3/music cleanup are no longer part of the Android application.
+Batch Rename and Find & Replace use the same preview, conflict detection, overwrite protection, execution, and undo infrastructure. Generic category sorting is not part of the Android application. Smart Rename provides filename-based cleanup for music and other files.
+
+## Smart Rename
+
+Open Smart Rename, select a source folder, optionally select a destination folder, and set an extension filter (`*` includes all non-hidden files). The direct children of the source folder are analyzed. The preview reports repeated phrases and all proposed filenames. Tap a changed row to edit its name or skip the file; the exact original extension is mandatory. Apply only the reviewed plan. The progress bar reports scan, analysis, execution and undo progress.
+
+The latest completed Smart Rename journal survives a normal restart, provided the document-provider grants remain valid. A subsequent successful regular file operation replaces the last undo record. See [feature details](../docs/FEATURES.md#smart-rename).
 
 ## Storage limitations
 

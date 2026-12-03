@@ -1,4 +1,6 @@
-/** mobile/app/src/main/java/com/kp/filemanager/ui/screens/FileToolScreens.kt: Renders the Batch Rename and Find & Replace forms with inline previews and safe confirmations; created for the UI refactor. */
+// Path: mobile/app/src/main/java/com/kp/filemanager/ui/screens/FileToolScreens.kt
+// Purpose: Renders Batch Rename, Smart Rename and Find & Replace with review and confirmation.
+// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 package com.kp.filemanager.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -78,6 +80,37 @@ fun BatchRenameScreen(
 }
 
 @Composable
+fun SmartRenameScreen(
+    uiState: FileManagerUiState,
+    actions: FileManagerActions,
+    onPickSource: () -> Unit,
+    onPickDestination: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FileToolScreen(
+        uiState = uiState,
+        actions = actions,
+        mode = OperationMode.SMART_RENAME,
+        title = "Smart Rename",
+        supportingText = "Clean music and other filenames. Review repeated words and every proposed title before applying.",
+        icon = Icons.Outlined.Edit,
+        onPickSource = onPickSource,
+        modifier = modifier,
+        onPickDestination = onPickDestination,
+    ) {
+        OutlinedTextField(
+            value = uiState.extensionFilter,
+            onValueChange = actions::setExtensionFilter,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Files to include") },
+            supportingText = { Text("Use * for all or one extension such as mp3. Original extensions are kept.") },
+            singleLine = true,
+        )
+        Text("Words and phrases in more than 20% of matching files are flagged. Common title words and version markers are protected; review all proposed changes.")
+    }
+}
+
+@Composable
 fun FindAndReplaceScreen(
     uiState: FileManagerUiState,
     actions: FileManagerActions,
@@ -108,18 +141,21 @@ private fun FileToolScreen(
     icon: ImageVector,
     onPickSource: () -> Unit,
     modifier: Modifier = Modifier,
+    onPickDestination: (() -> Unit)? = null,
     fields: @Composable () -> Unit,
 ) {
     var showApplyConfirmation by rememberSaveable { mutableStateOf(false) }
     var showUndoConfirmation by rememberSaveable { mutableStateOf(false) }
     var conflictUri by rememberSaveable { mutableStateOf<String?>(null) }
     val conflict = uiState.preview.firstOrNull { it.sourceUri == conflictUri }
+    val smart = mode == OperationMode.SMART_RENAME
     val previewMatchesMode = uiState.mode == mode && uiState.activePlan != null
     val conflicts = uiState.preview.count { it.status == OperationStatus.CONFLICT }
     val isResult = uiState.workflowState in setOf(
         OrganizerWorkflowState.APPLY_COMPLETE,
         OrganizerWorkflowState.APPLY_PARTIAL_FAILURE,
     )
+    val showUndoResult = smart && uiState.workflowState == OrganizerWorkflowState.UNDO_COMPLETE
 
     Scaffold(
         modifier = modifier,
@@ -127,7 +163,7 @@ private fun FileToolScreen(
         bottomBar = {
             if (!uiState.isWorking) {
                 when {
-                    isResult -> StickyActionBar(
+                    isResult || showUndoResult -> StickyActionBar(
                         primaryLabel = "Done",
                         onPrimary = actions::done,
                         secondaryLabel = "Undo changes".takeIf { uiState.canUndo },
@@ -152,6 +188,8 @@ private fun FileToolScreen(
                         primaryLabel = "Preview files",
                         onPrimary = actions::preview,
                         primaryEnabled = uiState.canPreview,
+                        secondaryLabel = "Undo last change".takeIf { smart && uiState.canUndo },
+                        onSecondary = { showUndoConfirmation = true }.takeIf { smart && uiState.canUndo },
                         supportingText = if (uiState.sourceUri == null) {
                             "Select a folder to continue."
                         } else {
@@ -164,13 +202,15 @@ private fun FileToolScreen(
     ) { padding ->
         if (uiState.isWorking) {
             ProgressPanel(
-                title = if (uiState.workflowState == OrganizerWorkflowState.APPLYING) {
-                    "Applying filename changes"
-                } else {
-                    "Building preview"
+                title = when (uiState.workflowState) {
+                    OrganizerWorkflowState.APPLYING -> "Applying filename changes"
+                    OrganizerWorkflowState.UNDOING -> "Restoring filename changes"
+                    else -> "Building preview"
                 },
                 supportingText = "Checking filenames and destinations without overwriting existing files.",
                 progressLabel = uiState.progressText.ifBlank { "Working..." },
+                progressFraction = uiState.organizationProgress.percent?.div(100f),
+                onCancel = (actions::cancelScan).takeIf { smart && uiState.workflowState == OrganizerWorkflowState.SCANNING },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
@@ -197,6 +237,19 @@ private fun FileToolScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                if (smart && onPickDestination != null) {
+                    item {
+                        FolderSelectorCard(
+                            title = "Destination (optional)",
+                            folderName = uiState.destinationName,
+                            folderPath = uiState.destinationUri,
+                            onSelect = onPickDestination,
+                            onClear = actions::clearDestination,
+                            emptyMessage = "Rename in source folder",
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -209,23 +262,30 @@ private fun FileToolScreen(
                             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.standard),
                         ) {
                             SectionHeader(
-                                title = if (mode == OperationMode.BATCH_RENAME) "Naming pattern" else "Replacement",
+                                title = when (mode) {
+                                    OperationMode.BATCH_RENAME -> "Naming pattern"
+                                    OperationMode.SMART_RENAME -> "Title cleanup"
+                                    else -> "Replacement"
+                                },
                             )
                             fields()
                         }
                     }
                 }
-                if (isResult) {
+                if (isResult || showUndoResult || (smart && uiState.workflowState == OrganizerWorkflowState.SCAN_FAILED)) {
                     item {
                         StatusMessage(
                             title = uiState.statusTitle.orEmpty(),
                             message = uiState.statusMessage.orEmpty(),
-                            tone = if (uiState.failures.isEmpty()) MessageTone.SUCCESS else MessageTone.WARNING,
+                            tone = if (uiState.workflowState == OrganizerWorkflowState.SCAN_FAILED || uiState.failures.isNotEmpty()) MessageTone.WARNING else MessageTone.SUCCESS,
                             details = uiState.failures,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 } else {
+                    if (smart && uiState.statusTitle == "Invalid destination name") {
+                        item { StatusMessage(title = uiState.statusTitle.orEmpty(), message = uiState.statusMessage.orEmpty(), tone = MessageTone.WARNING) }
+                    }
                     item {
                         SectionHeader(
                             title = "Preview",
@@ -235,6 +295,18 @@ private fun FileToolScreen(
                                 "Previewed filenames will appear here before any changes are applied."
                             },
                         )
+                    }
+                    if (smart && previewMatchesMode) {
+                        val flags = uiState.activePlan?.repeatedPhrases.orEmpty()
+                        item { SectionHeader(title = "Repeated words and phrases", supportingText = "Flagged in more than 20% of files (not all removed).") }
+                        item {
+                            var expanded by rememberSaveable { mutableStateOf(false) }
+                            TextButton(onClick = { expanded = !expanded }) {
+                                Text(if (expanded) "Hide ${flags.size} flagged phrases" else "Show ${flags.size} flagged phrases")
+                            }
+                            if (expanded) Text(flags.joinToString("\n").ifBlank { "No repeated phrases detected." }, style = MaterialTheme.typography.bodySmall)
+                        }
+                        item { Text("Tap a proposed change to edit its name or skip the file.") }
                     }
                     if (!previewMatchesMode || uiState.preview.isEmpty()) {
                         item {
@@ -253,20 +325,20 @@ private fun FileToolScreen(
                         }
                     } else {
                         items(
-                            items = uiState.preview.take(30),
+                            items = if (smart) uiState.preview else uiState.preview.take(30),
                             key = PlannedFileOperation::sourceUri,
                         ) { operation ->
                             OperationRow(
                                 operation = operation,
                                 modifier = Modifier.fillMaxWidth(),
-                                onClick = if (operation.status == OperationStatus.CONFLICT) {
+                                onClick = if (operation.status == OperationStatus.CONFLICT || (smart && operation.status == OperationStatus.READY)) {
                                     { conflictUri = operation.sourceUri }
                                 } else {
                                     null
                                 },
                             )
                         }
-                        if (uiState.preview.size > 30) {
+                        if (!smart && uiState.preview.size > 30) {
                             item {
                                 Text(
                                     text = "Showing 30 of ${uiState.preview.size} files",
@@ -420,7 +492,7 @@ private fun FindAndReplaceFields(
 }
 
 private fun actionLabel(mode: OperationMode, count: Int): String = when (mode) {
-    OperationMode.BATCH_RENAME -> "Rename $count ${if (count == 1) "file" else "files"}"
+    OperationMode.SMART_RENAME, OperationMode.BATCH_RENAME -> "Rename $count ${if (count == 1) "file" else "files"}"
     OperationMode.FIND_AND_REPLACE -> "Apply to $count ${if (count == 1) "file" else "files"}"
     OperationMode.ORGANIZE_MEDIA -> "Apply $count changes"
 }

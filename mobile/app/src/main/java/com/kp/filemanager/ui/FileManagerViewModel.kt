@@ -1,4 +1,6 @@
-/** mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerViewModel.kt: Orchestrates explicit output selection, organizer progress, results, and retryable undo cleanup. */
+// Path: mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerViewModel.kt
+// Purpose: Coordinates file tool state, preview, execution, progress and undo.
+// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 package com.kp.filemanager.ui
 
 import androidx.compose.runtime.Stable
@@ -61,6 +63,7 @@ class FileManagerViewModel(
 ) : ViewModel(), FileManagerActions {
     private val _uiState = MutableStateFlow(
         FileManagerUiState(
+            canUndo = repository.canUndo(),
             maximumScanDepth = organizationDefaults.maximumScanDepth.coerceIn(0, 20),
             movieFolderName = organizationDefaults.movieFolderName.ifBlank { "Movies" },
             tvFolderName = organizationDefaults.tvFolderName.ifBlank { "TV Shows" },
@@ -74,7 +77,11 @@ class FileManagerViewModel(
         if (_uiState.value.mode == mode) return
         previewJob?.cancel()
         previewJob = null
-        invalidatePlan { copy(mode = mode) }
+        invalidatePlan {
+            if (mode == OperationMode.SMART_RENAME || this.mode == OperationMode.SMART_RENAME) {
+                copy(mode = mode, destinationUri = null, destinationName = "", extensionFilter = "*")
+            } else copy(mode = mode)
+        }
     }
 
     override fun selectSource(uri: String) {
@@ -163,7 +170,7 @@ class FileManagerViewModel(
             mutate {
                 copy(
                     isWorking = true,
-                    workflowState = if (mode == OperationMode.ORGANIZE_MEDIA) {
+                    workflowState = if (mode == OperationMode.ORGANIZE_MEDIA || mode == OperationMode.SMART_RENAME) {
                         OrganizerWorkflowState.SCANNING
                     } else {
                         OrganizerWorkflowState.REVIEWING
@@ -316,6 +323,7 @@ class FileManagerViewModel(
                     isWorking = true,
                     workflowState = OrganizerWorkflowState.APPLYING,
                     progressText = "Applying the approved change plan...",
+                    organizationProgress = OrganizationProgress(),
                     statusTitle = null,
                     statusMessage = null,
                     failures = emptyList(),
@@ -389,11 +397,14 @@ class FileManagerViewModel(
                     isWorking = true,
                     workflowState = OrganizerWorkflowState.UNDOING,
                     progressText = "Restoring the previous operation...",
+                    organizationProgress = OrganizationProgress(),
                     statusTitle = null,
                     statusMessage = null,
                 )
             }
-            repository.undoLast().fold(
+            repository.undoLast { progress ->
+                mutate { copy(organizationProgress = progress, progressText = progressText(progress)) }
+            }.fold(
                 onSuccess = { result ->
                     mutate {
                         copy(
@@ -460,6 +471,7 @@ class FileManagerViewModel(
             isWorking = false,
             progressText = "",
             workflowState = workflowState,
+            canUndo = repository.canUndo(),
             statusTitle = "Couldn't complete the operation",
             statusMessage = error.message ?: "Check that the selected folder still allows changes.",
         )

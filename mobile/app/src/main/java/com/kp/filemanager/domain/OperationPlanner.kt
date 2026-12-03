@@ -1,4 +1,6 @@
-/** mobile/app/src/main/java/com/kp/filemanager/domain/OperationPlanner.kt: Produces deterministic plans with optional direct Movies and TV library routing. */
+// Path: mobile/app/src/main/java/com/kp/filemanager/domain/OperationPlanner.kt
+// Purpose: Builds organization and file-tool plans and resolves destination conflicts.
+// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 package com.kp.filemanager.domain
 
 import java.util.Locale
@@ -360,6 +362,7 @@ object ConflictDetector {
         existingDestinationPaths: Set<String>,
         sourceAndDestinationAreSame: Boolean,
         sourceTreeUri: String? = null,
+        detectMediaDuplicates: Boolean = true,
     ): List<PlannedFileOperation> {
         val existingByCaseFolded = existingDestinationPaths.groupBy(::caseFold)
         val duplicates = operations
@@ -383,7 +386,7 @@ object ConflictDetector {
                 operation,
                 operation.destinationPath.substringBeforeLast('.', operation.destinationPath),
             )
-            if (operation.mediaType == MediaFileType.VIDEO && videoIdentityKey in duplicateVideoIdentities) {
+            if (detectMediaDuplicates && operation.mediaType == MediaFileType.VIDEO && videoIdentityKey in duplicateVideoIdentities) {
                 conflicts += OperationConflict(
                     ConflictType.DUPLICATE_VIDEO,
                     "Multiple video files were detected for the same media item.",
@@ -394,7 +397,7 @@ object ConflictDetector {
                     ConflictType.DUPLICATE_DESTINATION,
                     "Multiple source files map to the same destination.",
                 )
-                if (operation.mediaType != MediaFileType.VIDEO) {
+                if (detectMediaDuplicates && operation.mediaType != MediaFileType.VIDEO) {
                     conflicts += OperationConflict(
                         ConflictType.DUPLICATE_COMPANION,
                         "Multiple companion files map to the same normalized name.",
@@ -461,6 +464,7 @@ class PlanConflictResolver(
                 existingDestinationPaths = plan.existingDestinationPaths,
                 sourceAndDestinationAreSame = plan.sourceAndDestinationAreSame,
                 sourceTreeUri = plan.sourceTreeUri.takeIf(String::isNotBlank),
+                detectMediaDuplicates = !plan.smartRename,
             ),
         )
 
@@ -473,6 +477,15 @@ class PlanConflictResolver(
             "The alternative name must not contain path separators."
         }
         val safeName = formatter.sanitizeSegment(alternativeName)
+        if (plan.smartRename) {
+            val original = plan.operations.first { it.sourceUri == sourceUri }.originalName
+            require(SmartRenameNames.suffix(original) == SmartRenameNames.suffix(safeName) && SmartRenameNames.stem(safeName).isNotBlank()) {
+                "Smart Rename must keep the exact original extension and a nonempty title."
+            }
+            require(!plan.sourceAndDestinationAreSame || safeName == original || !safeName.equals(original, ignoreCase = true)) {
+                "Case-only changes are not supported by all document providers."
+            }
+        }
         val revised = plan.operations.map { operation ->
             if (operation.sourceUri != sourceUri) return@map operation
             val destinationDirectory = operation.destinationDirectoryPath
@@ -513,6 +526,7 @@ class PlanConflictResolver(
                 existingDestinationPaths = plan.existingDestinationPaths,
                 sourceAndDestinationAreSame = plan.sourceAndDestinationAreSame,
                 sourceTreeUri = plan.sourceTreeUri.takeIf(String::isNotBlank),
+                detectMediaDuplicates = !plan.smartRename,
             ),
         )
     }

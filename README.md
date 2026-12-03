@@ -1,17 +1,17 @@
 <!--
 Path: README.md
 Purpose: Workspace overview and operating instructions.
-Last changed: 2026-11-24, update protected export performance and undo documentation.
+Last changed: 2026-12-03, document Smart Rename workflow and undo behavior.
 -->
 
 # KP File Manager
 
 KP File Manager is a two-application workspace for organizing and renaming files:
 
-- **Desktop** is a Windows-oriented Python utility for category sorting, series grouping, batch renaming, music-name cleanup, and filename find-and-replace.
-- **Android** is a native Kotlin/Jetpack Compose app focused on safely normalizing movie and TV libraries, with Batch Rename and Find & Replace retained as separate tools.
+- **Desktop** is a Windows-oriented Python utility for category sorting, series grouping, batch renaming, music-name cleanup, Smart Rename, and filename find-and-replace.
+- **Android** is a native Kotlin/Jetpack Compose app focused on safely normalizing movie and TV libraries, with Smart Rename, Batch Rename and Find & Replace as separate tools.
 
-Both applications use a deliberate workflow: choose a folder, inspect the proposed changes, explicitly apply them, and undo the latest successful session operation when possible. They are separate implementations with different storage APIs and current feature scopes; do not assume a desktop feature is automatically available on Android.
+Both applications use a deliberate workflow: choose a folder, inspect the proposed changes, explicitly apply them, and undo successful changes when possible. Smart Rename has persistent undo history. They are separate implementations with different storage APIs and current feature scopes; do not assume a desktop feature is automatically available on Android.
 
 ## Contents
 
@@ -29,7 +29,7 @@ Both applications use a deliberate workflow: choose a folder, inspect the propos
 | --- | --- |
 | Sort mixed local files into extension-based folders on Windows | Desktop |
 | Group similarly named files into series folders on Windows | Desktop |
-| Rename music files from local metadata or clean their filenames | Desktop |
+| Clean music and other filenames using Smart Rename | Desktop (PyQt) or Android |
 | Organize a movie/TV download folder into a normalized library | Android |
 | Work with folders selected through Android's system picker | Android |
 | Batch-rename files or replace text in filenames | Desktop or Android |
@@ -43,7 +43,8 @@ The desktop app is a Python package with a PyQt GUI, a retained Tk GUI, and a co
 - Sorts the direct contents of a selected folder into type-based category folders.
 - Groups files that share a normalized series title when Series mode is used.
 - Performs numbered batch renames with extension filters, prefixes, start values, and zero padding.
-- Simplifies music filenames using MP3 tag information when available, with a filename-cleanup fallback.
+- Simplifies MP3 filenames using the existing music cleanup tool.
+- Smart Rename analyzes repeated filename boilerplate and previews extension-preserving changes with optional destination and persistent undo.
 - Replaces literal text in filenames, without changing their extensions.
 - Supports a dry-run/review workflow, local operation logs, and best-effort undo during the active application session.
 
@@ -99,7 +100,7 @@ The Android app is a single-activity native application built with Kotlin and Je
 ### Primary workflow
 
 1. Select a source folder with Android's system folder picker.
-2. Choose **Organize**, **Batch Rename**, or **Find & Replace**.
+2. Choose **Organize**, **Smart Rename**, **Batch Rename**, or **Find & Replace**.
 3. For media organization, review the output root. It defaults to the selected source folder, but you can choose another root.
 4. Optionally select existing Movies and TV library folders directly, or set the folder names to create or reuse under the output root.
 5. Scan and review the complete retained plan, including conflicts, warnings, skipped files, and proposed paths.
@@ -144,10 +145,11 @@ TV Shows/
 
 The organizer detects established Movies, TV, series, movie, and season folders to avoid redundant nesting such as `TV Shows/Series Name/TV Shows/Series Name`. Already-normalized paths are planned as unchanged where appropriate.
 
-### Batch Rename and Find & Replace
+### Smart Rename, Batch Rename and Find & Replace
 
-Both Android file tools use the same plan, conflict detection, execution, and undo infrastructure as the organizer.
+Android file tools use the same plan, conflict detection, execution, and undo infrastructure as the organizer.
 
+- **Smart Rename** detects repeated words and phrases in more than 20% of the selected batch, cleans likely boilerplate, preserves the exact extension, and offers full preview and optional destination. See [Smart Rename](docs/FEATURES.md#smart-rename).
 - **Batch Rename** supports an extension filter, prefix, suffix, starting number, digit padding, and optional extension replacement.
 - **Find & Replace** performs literal filename text replacement or removal and can be limited to a single extension or applied to all file types.
 
@@ -157,7 +159,7 @@ Each tool requires a current preview before its apply action is available.
 
 The organizer reports its phase, discovered items while scanning, exact post-scan counts, current item, moved/renamed/skipped/failed totals, cleanup count, and ETA when it is stable enough to be meaningful. Long-running storage work runs outside the Compose UI.
 
-Android uses the Storage Access Framework (SAF). You grant access only to folders chosen in the system picker; the app requires no root access, broad-storage permission, network connection, or companion file manager. Folder grants can persist, but undo history intentionally remains in memory for the current app session.
+Android uses the Storage Access Framework (SAF). You grant access only to folders chosen in the system picker; the app requires no root access, broad-storage permission, network connection, or companion file manager. Folder grants can persist. Smart Rename saves the latest completed undo journal in private app storage; the other regular tools retain their existing session-only undo.
 
 On Android 11 and later, the system picker cannot grant access to a storage root, the `Download` root, `Android/data`, or `Android/obb`. A document provider can also refuse a move, rename, or deletion. The app prefers direct same-provider moves, caches unsupported provider capabilities, and falls back to a verified direct copy/delete only when necessary. The fallback can change timestamps because SAF has no portable timestamp-restore API.
 
@@ -190,7 +192,7 @@ KP File Manager is designed to make planned filesystem changes visible before th
 - Existing destinations and duplicate targets are conflicts; files are never silently overwritten.
 - A failure for one Android item is reported without hiding successful items.
 - The Android organizer revalidates operations and only deletes source folders confirmed empty; the selected root and destination library folders are protected.
-- Undo is best effort, applies only to successful operations from the latest in-memory session, and may fail if a file was changed, moved, deleted, or blocked outside the app afterwards. After restoring files, it removes empty destination folders created by that operation; cleanup failures remain retryable without moving restored files again.
+- Undo is best effort and may fail if a file was changed, moved, deleted, or blocked outside the app afterwards. After restoring files, it removes empty destination folders created by that operation; cleanup failures remain retryable without moving restored files again. Smart Rename history survives a normal restart; on Android it represents the latest regular file operation, while desktop Smart Rename supports multiple batches.
 - Android storage-provider behavior is not uniform. Test the provider and folder type you intend to use before processing a valuable library.
 
 ## Repository layout

@@ -1,4 +1,6 @@
-/** mobile/app/src/main/java/com/kp/filemanager/MainActivity.kt: Creates the media repository, persists folder grants, and launches source and output pickers. */
+// Path: mobile/app/src/main/java/com/kp/filemanager/MainActivity.kt
+// Purpose: Creates the regular and protected export repositories, persists folder grants and launches pickers.
+// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
 package com.kp.filemanager
 
 import android.content.Intent
@@ -21,6 +23,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.content.edit
 import com.kp.filemanager.data.DefaultFileOperationRepository
 import com.kp.filemanager.data.OperationLogStore
+import com.kp.filemanager.data.OperationExecutor
+import com.kp.filemanager.data.SmartRenameHistory
 import com.kp.filemanager.data.SafDocumentGateway
 import com.kp.filemanager.export.ProtectedExportRepository
 import com.kp.filemanager.export.ProtectedExportViewModel
@@ -33,8 +37,10 @@ import com.kp.filemanager.ui.theme.ThemePreference
 class MainActivity : ComponentActivity() {
     private val preferences by lazy { getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE) }
     private val repository by lazy {
+        val gateway = SafDocumentGateway(this)
         DefaultFileOperationRepository(
-            gateway = SafDocumentGateway(this),
+            gateway = gateway,
+            executor = OperationExecutor(gateway, smartHistory = SmartRenameHistory(applicationContext)),
             logStore = OperationLogStore(this),
             debugLoggingEnabled = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,
         )

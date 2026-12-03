@@ -1,5 +1,6 @@
-"""desktop/src/kp_file_manager/gui_qt.py: Primary PyQt file-operation UI with explicit workflow and status feedback; last updated for clearer guidance and progress visibility."""
-
+# Path: desktop/src/kp_file_manager/gui_qt.py
+# Purpose: Primary PyQt file-operation UI and threaded Smart Rename review, apply and undo.
+# Last changed: 2026-12-03, add threaded Smart Rename preview, apply and undo.
 import sys
 import os
 import logging
@@ -9,7 +10,9 @@ from PyQt5.QtWidgets import (
     QLabel, QLineEdit, QPushButton, QRadioButton, QButtonGroup,
     QFileDialog, QMessageBox, QCheckBox, QSpinBox, QStackedWidget, QProgressBar, QGroupBox
 )
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QThread, pyqtSignal
+from PyQt5.QtWidgets import QDialog, QTableWidget, QTableWidgetItem, QPlainTextEdit, QHeaderView
+from .smart_rename import SmartRename, analyze
 
 from .paths import LOG_FILE, ensure_runtime_dir
 from .renamer import Renamer
@@ -40,12 +43,31 @@ QLabel, QRadioButton, QCheckBox {
 }
 """
 
+class SmartWorker(QThread):
+    progress = pyqtSignal(int, int, str)
+    result = pyqtSignal(object)
+    failure = pyqtSignal(str)
+
+    def __init__(self, task, parent):
+        super().__init__(parent)
+        self.task = task
+
+    def run(self):
+        try:
+            self.result.emit(self.task(self.progress.emit))
+        except Exception as error:
+            self.failure.emit(str(error))
+
+
 class FileManagerWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("KP File Manager")
         self.sorter = FileSorter()
         self.renamer = Renamer()
+        self.smart = SmartRename()
+        self.smart_plan = None
+        self.smart_worker = None
         self._init_ui()
         self._connect_signals()
 
@@ -66,9 +88,10 @@ class FileManagerWindow(QMainWindow):
         self.radio_mass = QRadioButton("Mass Rename")
         self.radio_music = QRadioButton("Music Rename")
         self.radio_keyword = QRadioButton("Keyword Rename")
+        self.radio_smart = QRadioButton("Smart Rename")
         self.radio_sort.setChecked(True)
         self.op_group = QButtonGroup()
-        for i, btn in enumerate([self.radio_sort, self.radio_mass, self.radio_music, self.radio_keyword]):
+        for i, btn in enumerate([self.radio_sort, self.radio_mass, self.radio_music, self.radio_keyword, self.radio_smart]):
             self.op_group.addButton(btn, i)
             op_layout.addWidget(btn)
         operation_layout.addLayout(op_layout)
@@ -91,9 +114,9 @@ class FileManagerWindow(QMainWindow):
         folders_layout.addLayout(source_layout)
 
         dest_layout = QHBoxLayout()
-        dest_layout.addWidget(QLabel("Destination folder (optional for sorting):"))
+        dest_layout.addWidget(QLabel("Destination folder (optional):"))
         self.dest_edit = QLineEdit()
-        self.dest_edit.setPlaceholderText("Leave empty to create category folders inside the source folder")
+        self.dest_edit.setPlaceholderText("Leave empty to use the source folder")
         self.dest_edit.setToolTip("Full selected destination folder path")
         dest_layout.addWidget(self.dest_edit)
         btn_browse_dest = QPushButton("Browse")
@@ -173,6 +196,14 @@ class FileManagerWindow(QMainWindow):
         keyword_layout.addStretch()
         self.stacked.addWidget(keyword_widget)
 
+        smart_widget = QWidget()
+        smart_layout = QHBoxLayout(smart_widget)
+        self.smart_ext_edit = QLineEdit("*")
+        smart_layout.addWidget(QLabel("File type (* = all):"))
+        smart_layout.addWidget(self.smart_ext_edit)
+        smart_layout.addStretch()
+        self.stacked.addWidget(smart_widget)
+
         self.progress = QProgressBar()
         self.progress.setRange(0, 1)
         self.progress.setValue(0)
@@ -207,6 +238,7 @@ class FileManagerWindow(QMainWindow):
         self.scramble_check.toggled.connect(self.scramble_mult_spin.setEnabled)
         self.source_edit.textChanged.connect(self._update_ready_status)
         self.dest_edit.textChanged.connect(self._update_ready_status)
+        self.smart_ext_edit.textChanged.connect(self._update_ready_status)
         self._switch_operation(0)
 
     def _browse_source(self):
@@ -226,12 +258,14 @@ class FileManagerWindow(QMainWindow):
             ("Rename matching files using a prefix and number. Use * as the file type to rename every file.", "Set the file type, prefix, starting number, and number of digits."),
             ("Rename MP3 files from their track metadata, with a cleaned filename as a fallback.", "No additional settings are required."),
             ("Find text in matching filenames and replace it. Leave Replace with empty to remove the text.", "Set a file type, the required text to find, and its replacement."),
+            ("Clean filenames using batch frequency and known download labels. Review every proposed change.", "Repeated words and phrases in over 20% of files are flagged. Leave destination empty to rename in place."),
         ]
         self.operation_help.setText(descriptions[index][0])
         self.settings_help.setText(descriptions[index][1])
         self._update_ready_status()
 
     def _update_ready_status(self):
+        self.smart_plan = None
         if not self.source_edit.text().strip():
             self.status_label.setText("Select a source folder to enable a review or file operation.")
         elif self.op_group.checkedId() == 0 and not self.dest_edit.text().strip():
@@ -276,6 +310,9 @@ class FileManagerWindow(QMainWindow):
         return dest if dest else source
 
     def _on_preview(self):
+        if self.op_group.checkedId() == 4:
+            self._smart_preview()
+            return
         source = self.source_edit.text().strip()
         if not source:
             QMessageBox.warning(self, "Warning", "Please select a Source folder.")
@@ -322,6 +359,9 @@ class FileManagerWindow(QMainWindow):
         QMessageBox.information(self, "Preview Complete", f"Logs written to '{LOG_FILE}'.")
 
     def _on_run(self):
+        if self.op_group.checkedId() == 4:
+            self._smart_apply()
+            return
         source = self.source_edit.text().strip()
         if not source:
             QMessageBox.warning(self, "Warning", "Please select a Source folder.")
@@ -370,6 +410,11 @@ class FileManagerWindow(QMainWindow):
         QMessageBox.information(self, "Operation Complete", f"Logs written to '{LOG_FILE}'.")
 
     def _on_undo(self):
+        if self.op_group.checkedId() == 4:
+            if QMessageBox.question(self, "Undo Smart Rename", "Restore the latest Smart Rename batch?") == QMessageBox.Yes:
+                self.smart_plan = None
+                self._smart_start(self.smart.undo, self._smart_result)
+            return
         op = self.op_group.checkedId()
         self._set_working("Restoring the last operation…")
         handler = self._setup_logger()
@@ -394,6 +439,111 @@ class FileManagerWindow(QMainWindow):
         else:
             self._finish_working("Undo finished with errors. Review the log for files that could not be restored.")
             QMessageBox.critical(self, "Undo Failed", "Some operations failed. Check logs.")
+
+    def _smart_start(self, task, callback):
+        if self.smart_worker is not None:
+            return
+        self.centralWidget().setEnabled(False)
+        self.progress.setRange(0, 0)
+        self.progress.setTextVisible(True)
+        self.progress.show()
+        self.status_label.setText("Working...")
+        worker = SmartWorker(task, self)
+        self.smart_worker = worker
+        worker.progress.connect(self._smart_progress)
+        worker.result.connect(callback)
+        worker.failure.connect(self._smart_failure)
+        worker.finished.connect(self._smart_finished)
+        worker.start()
+
+    def _smart_progress(self, done, total, message):
+        self.progress.setRange(0, max(total, 1))
+        self.progress.setValue(done)
+        self.status_label.setText(f"{done}/{total}: {message}")
+
+    def _smart_finished(self):
+        self.centralWidget().setEnabled(True)
+        self.progress.hide()
+        self.progress.setTextVisible(False)
+        self.smart_worker.deleteLater()
+        self.smart_worker = None
+
+    def _smart_failure(self, message):
+        self.status_label.setText(message)
+        QMessageBox.warning(self, "Smart Rename", message)
+
+    def _smart_preview(self):
+        source = self.source_edit.text().strip()
+        if not source:
+            self._smart_failure("Select a source folder.")
+            return
+        dest = self.dest_edit.text().strip()
+        ext = self.smart_ext_edit.text()
+        self.smart_plan = None
+        self._smart_start(lambda progress: analyze(source, dest, ext, progress), self._smart_review)
+
+    def _smart_review(self, result):
+        plan, flags, count = result
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Review Smart Rename")
+        dialog.resize(900, 620)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(QLabel(f"{count} files analyzed; {len(plan)} proposed changes. Uncheck any unwanted change."))
+        report = QPlainTextEdit()
+        report.setReadOnly(True)
+        report.setMaximumHeight(130)
+        report.setPlainText("Repeated words/phrases (not all are removed):\n" + "\n".join(f"{term}: {n}/{total} ({n/total:.0%})" for term, n, total in flags))
+        layout.addWidget(report)
+        table = QTableWidget(len(plan), 3)
+        table.setHorizontalHeaderLabels(["Include", "Original", "Proposed filename"])
+        table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
+        for i, item in enumerate(plan):
+            choice = QTableWidgetItem()
+            choice.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable)
+            choice.setCheckState(Qt.Checked)
+            table.setItem(i, 0, choice)
+            for col, name in ((1, item.source.name), (2, item.target.name)):
+                cell = QTableWidgetItem(name)
+                cell.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
+                cell.setToolTip(name)
+                table.setItem(i, col, cell)
+        layout.addWidget(table)
+        accept = QPushButton("Keep reviewed selection")
+        accept.clicked.connect(dialog.accept)
+        layout.addWidget(accept)
+        if dialog.exec_() == QDialog.Accepted:
+            self.smart_plan = [item for i, item in enumerate(plan) if table.item(i, 0).checkState() == Qt.Checked]
+            self.status_label.setText(f"{len(self.smart_plan)} changes reviewed. Apply to execute this exact selection.")
+        else:
+            self.status_label.setText("Review discarded. No files changed.")
+
+    def _smart_apply(self):
+        if not self.smart_plan:
+            self._smart_failure("Review files and select at least one change first.")
+            return
+        if QMessageBox.question(self, "Apply Smart Rename", f"Apply {len(self.smart_plan)} reviewed changes?") != QMessageBox.Yes:
+            return
+        plan = self.smart_plan
+        self.smart_plan = None
+        self._smart_start(lambda progress: self.smart.apply(plan, progress), self._smart_result)
+
+    def _smart_result(self, result):
+        done, errors = result
+        message = f"{done} file(s) processed; {len(errors)} failure(s)."
+        self.status_label.setText(message)
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle("Smart Rename result")
+        dialog.setText(message)
+        if errors:
+            dialog.setDetailedText("\n".join(errors))
+        dialog.exec_()
+
+    def closeEvent(self, event):
+        if self.smart_worker is not None:
+            event.ignore()
+        else:
+            super().closeEvent(event)
 
     def _remove_empty_dirs(self, parent_dir: Path):
         if not parent_dir.exists() or not parent_dir.is_dir():
