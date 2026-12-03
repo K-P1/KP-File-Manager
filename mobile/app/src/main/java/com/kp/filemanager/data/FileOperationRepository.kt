@@ -1,6 +1,6 @@
 // Path: mobile/app/src/main/java/com/kp/filemanager/data/FileOperationRepository.kt
 // Purpose: Builds file operation plans, orchestrates execution, progress and undo.
-// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
+// Last changed: 2026-12-03, reset SAF discovery and metrics at execution boundaries.
 package com.kp.filemanager.data
 
 import android.util.Log
@@ -195,7 +195,12 @@ class DefaultFileOperationRepository(
         if (plan.hasBlockingConflicts) {
             throw DataError.InvalidPlan("Resolve all blocking conflicts before applying changes.")
         }
-        val result = executor.execute(plan, ProgressReporter(onProgress))
+        gateway.resetOperationCounters()
+        val result = try {
+            executor.execute(plan, ProgressReporter(onProgress))
+        } finally {
+            gateway.resetOperationCounters()
+        }
         logStore.replace(
             operation = "RUN",
             lines = buildList {
@@ -247,7 +252,12 @@ class DefaultFileOperationRepository(
     override suspend fun undoLast(): Result<OperationResult> = undoLast {}
 
     override suspend fun undoLast(onProgress: (OrganizationProgress) -> Unit): Result<OperationResult> = storageResult {
-        val result = executor.undoLast(ProgressReporter(onProgress))
+        gateway.resetOperationCounters()
+        val result = try {
+            executor.undoLast(ProgressReporter(onProgress))
+        } finally {
+            gateway.resetOperationCounters()
+        }
         logStore.replace(
             operation = "UNDO",
             lines = buildList {

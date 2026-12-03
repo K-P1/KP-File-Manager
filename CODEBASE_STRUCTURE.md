@@ -12,10 +12,10 @@ Run: python tools/map_codebase.py
 ## Repository
 
 - Name: `KP-File Manager`
-- Generated: `2026-12-03T02:09:02+01:00`
+- Generated: `2026-12-03T04:50:01+01:00`
 - Filtering: `Git tracked/unignored files`
 - Git branch: `main`
-- Git revision: `3c07bbb32a3c`
+- Git revision: `293cb76ed315`
 
 ## Part 1: Compact File Tree
 
@@ -81,7 +81,8 @@ KP-File Manager/
 │   │   │   │   │               │   ├── OperationModels.kt
 │   │   │   │   │               │   ├── OperationPlanner.kt
 │   │   │   │   │               │   ├── ProgressReporter.kt
-│   │   │   │   │               │   └── SmartRenamePlanner.kt
+│   │   │   │   │               │   ├── SmartRenamePlanner.kt
+│   │   │   │   │               │   └── SmartRenamePreviewExport.kt
 │   │   │   │   │               ├── export/
 │   │   │   │   │               │   ├── ExportForegroundService.kt
 │   │   │   │   │               │   ├── ExportJournal.kt
@@ -127,7 +128,8 @@ KP-File Manager/
 │   │   │                       │   ├── MediaNameParserTest.kt
 │   │   │                       │   ├── MediaOrganizationTest.kt
 │   │   │                       │   ├── ProgressReporterTest.kt
-│   │   │                       │   └── SmartRenamePlannerTest.kt
+│   │   │                       │   ├── SmartRenamePlannerTest.kt
+│   │   │                       │   └── SmartRenamePreviewExportTest.kt
 │   │   │                       ├── export/
 │   │   │                       │   ├── ExportHistoryTest.kt
 │   │   │                       │   ├── ProtectedExportPlannerTest.kt
@@ -165,10 +167,10 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### Catalog Validation
 
-- Cataloged files: 94
-- Text/header-capable files: 93
-- Headers found: 84
-- Complete valid headers: 41
+- Cataloged files: 96
+- Text/header-capable files: 95
+- Headers found: 86
+- Complete valid headers: 43
 - Files with header warnings: 52
 - Binary/non-UTF-8/symlink files without inspected headers: 1
 
@@ -384,7 +386,7 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 ### `desktop/src/kp_file_manager/smart_rename.py`
 
 - Purpose: Analyze filename boilerplate and execute reviewed, reversible file moves.
-- Last changed: 2026-12-03, add Smart Rename and durable latest-batch history.
+- Last changed: 2026-12-03, recognize technical media tags and preserve title spelling.
 
 ### `desktop/src/kp_file_manager/sorter.py`
 
@@ -407,12 +409,12 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 ### `desktop/tests/test_smart_rename.py`
 
 - Purpose: Verify Smart Rename analysis, transfers, collisions, and durable undo.
-- Last changed: 2026-12-03, add regression and 400-file batch tests.
+- Last changed: 2026-12-03, cover codec tags, lyric sidecars, duplicate identifiers, and title spelling.
 
 ### `docs/FEATURES.md`
 
 - Purpose: Feature overview for the desktop and Android applications.
-- Last changed: 2026-12-03, document Smart Rename workflow and undo behavior.
+- Last changed: 2026-12-03, document technical tag cleanup and title spelling preservation.
 
 ### `docs/PROTECTED_EXPORT.md`
 
@@ -453,7 +455,7 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 ### `mobile/app/src/main/java/com/kp/filemanager/data/FileOperationRepository.kt`
 
 - Purpose: Builds file operation plans, orchestrates execution, progress and undo.
-- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
+- Last changed: 2026-12-03, reset SAF discovery and metrics at execution boundaries.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/data/OperationExecutor.kt`
 
@@ -469,7 +471,7 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 ### `mobile/app/src/main/java/com/kp/filemanager/data/SafDocumentGateway.kt`
 
 - Purpose: Implements cached SAF discovery and guarded file mutations.
-- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
+- Last changed: 2026-12-03, reuse local Smart Rename directory snapshots and verified rename metadata.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/data/SafTransferStrategy.kt`
 
@@ -543,7 +545,12 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 ### `mobile/app/src/main/java/com/kp/filemanager/domain/SmartRenamePlanner.kt`
 
 - Purpose: Infer repeated filename boilerplate and create extension-preserving rename plans.
-- Last changed: 2026-12-03, add Smart Rename analysis and collision-safe planning.
+- Last changed: 2026-12-03, recognize technical media tags and preserve title spelling.
+
+### `mobile/app/src/main/java/com/kp/filemanager/domain/SmartRenamePreviewExport.kt`
+
+- Purpose: Write a read-only diagnostic snapshot of the Smart Rename review as UTF-8 text.
+- Last changed: 2026-12-03, add complete preview and repeated-phrase diagnostic export.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/export/ExportForegroundService.kt`
 
@@ -583,7 +590,7 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 ### `mobile/app/src/main/java/com/kp/filemanager/MainActivity.kt`
 
 - Purpose: Creates the regular and protected export repositories, persists folder grants and launches pickers.
-- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
+- Last changed: 2026-12-03, save Smart Rename diagnostic previews through the system document picker.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/ui/components/KpComponents.kt`
 
@@ -594,12 +601,12 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 ### `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerPresentation.kt`
 
 - Purpose: Centralizes adaptive navigation, review filters and operation summaries.
-- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
+- Last changed: 2026-12-03, expose diagnostic export only for an active Smart Rename review.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerScreen.kt`
 
 - Purpose: Renders adaptive application navigation and selected file tools.
-- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
+- Last changed: 2026-12-03, expose Smart Rename preview export in the persistent top bar.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerUiState.kt`
 
@@ -610,7 +617,7 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 ### `mobile/app/src/main/java/com/kp/filemanager/ui/FileManagerViewModel.kt`
 
 - Purpose: Coordinates file tool state, preview, execution, progress and undo.
-- Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
+- Last changed: 2026-12-03, retain and save a diagnostic Smart Rename preview snapshot.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/ui/screens/FileToolScreens.kt`
 
@@ -709,7 +716,12 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 ### `mobile/app/src/test/java/com/kp/filemanager/domain/SmartRenamePlannerTest.kt`
 
 - Purpose: Verify Smart Rename frequency thresholds, protection, extensions, and destination planning.
-- Last changed: 2026-12-03, add Smart Rename domain regression tests.
+- Last changed: 2026-12-03, cover codec tags, lyric sidecars, duplicate identifiers, and title spelling.
+
+### `mobile/app/src/test/java/com/kp/filemanager/domain/SmartRenamePreviewExportTest.kt`
+
+- Purpose: Verify the diagnostic export captures all rows, retained filler, and review changes.
+- Last changed: 2026-12-03, verify removed codec flags and manually retained filler in exports.
 
 ### `mobile/app/src/test/java/com/kp/filemanager/export/ExportHistoryTest.kt`
 
@@ -781,7 +793,7 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 ### `mobile/README.md`
 
 - Purpose: Android setup, features and validation instructions.
-- Last changed: 2026-12-03, document Smart Rename workflow and undo behavior.
+- Last changed: 2026-12-03, document local Smart Rename performance and verification.
 
 ### `mobile/run_checks.bat`
 
@@ -821,15 +833,15 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### Repository Statistics
 
-- Files: 94
+- Files: 96
 - Directories: 42
-- Kotlin/Java source files: 53
+- Kotlin/Java source files: 55
 - SQLDelight files: 0
-- Text lines: 17,026
+- Text lines: 17,483
 
 #### File Types
 
-- `.kt`: 50
+- `.kt`: 52
 - `.py`: 15
 - `.md`: 6
 - `.xml`: 5

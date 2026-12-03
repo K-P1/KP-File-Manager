@@ -1,7 +1,7 @@
 <!--
 Path: mobile/README.md
 Purpose: Android setup, features and validation instructions.
-Last changed: 2026-12-03, document temporary Smart Rename diagnostic preview export.
+Last changed: 2026-12-03, document local Smart Rename performance and verification.
 -->
 
 # KP File Manager for Android
@@ -48,6 +48,18 @@ Open Smart Rename, select a source folder, optionally select a destination folde
 For temporary diagnostics, select **Export preview** in the top app bar after building a Smart Rename preview. Save the UTF-8 text report through the Android document picker. It includes every matching filename, proposed name, status, repeated phrase frequency and phrases retained or removed. It reflects the current reviewed plan, not executed changes, and does not modify media. Exported filenames may be private.
 
 The latest completed Smart Rename journal survives a normal restart, provided the document-provider grants remain valid. A subsequent successful regular file operation replaces the last undo record. See [feature details](../docs/FEATURES.md#smart-rename).
+
+### Smart Rename performance validation
+
+For Android's local storage provider, Smart Rename reuses directory listings within the current execution, updates them after successful mutations, and refreshes them every 32 successful cached mutations or after a failed mutation of an affected folder. Source identity and the exact renamed filename are still checked for every rename. Other providers retain fresh destination checks. Persistent undo is still written after each successful change. Avoid modifying the selected folders from other apps while an operation runs: cached listings may not immediately reflect external additions, including differently cased names. The provider's own collision handling and exact-name verification remain in place.
+
+Use 100 or more disposable local files to compare in-place rename and cross-folder move/rename times separately. Verify the approved filenames, restart and undo, and test a destination collision that exists before Apply. With a debug build, inspect `MediaPipeline` run logs for organization time, query count, renames, moves and copy/delete fallbacks. Copy/delete fallback and slow providers can still dominate elapsed time. The run counters exclude preview queries.
+
+### Cross-folder Smart Rename validation
+
+Use disposable copies of files in two separately selected sibling folders on the same document provider. Preview a title cleanup that changes the names, apply it to the other folder, and verify that the original files are absent from the source, the destination names match the preview exactly, and file contents are unchanged. Restart the app and use Undo; verify that both the original names and locations are restored. Also test a move without a name change and a rename using the source folder as output.
+
+If an earlier failed operation moved files without renaming them, inspect both folders before retrying. Select the folder containing the moved files as the source and choose **Use source folder** if they are already in the intended destination. Generate a fresh preview. Failed operations that were never recorded as completed cannot be recovered through the successful-operation undo journal.
 
 ## Storage limitations
 

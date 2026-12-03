@@ -1,6 +1,6 @@
 // Path: mobile/app/src/main/java/com/kp/filemanager/data/SafDocumentGateway.kt
 // Purpose: Implements cached SAF discovery and guarded file mutations.
-// Last changed: 2026-12-03, integrate Smart Rename analysis, review or undo.
+// Last changed: 2026-12-03, reuse local Smart Rename directory snapshots and verified rename metadata.
 package com.kp.filemanager.data
 
 import android.content.ContentResolver
@@ -24,6 +24,7 @@ class SafDocumentGateway(context: Context) : DocumentGateway {
     private val movePolicy = ProviderMovePolicy()
     private val verifiedCopyDelete = VerifiedCopyDelete(ResolverTransferBackend())
     private var counters = ProviderOperationCounters()
+    private var localMutationsSinceRefresh = 0
 
     override fun displayName(treeUri: String): String =
         queryDocument(treeDocumentUri(treeUri))?.name ?: "Selected folder"
@@ -98,46 +99,77 @@ class SafDocumentGateway(context: Context) : DocumentGateway {
         val source = Uri.parse(operation.sourceUri)
         val sourceParent = Uri.parse(operation.sourceParentUri)
         val targetParent = Uri.parse(targetParentUri)
-        invalidateChildren(targetParent)
-        if (operation.verifySourceIdentity) {
-            val current = requireNotNull(queryDocument(source)) { "The source file no longer exists." }
-            check(!current.isDirectory && current.name == operation.originalName &&
-                (operation.expectedSourceSize < 0 || current.size == operation.expectedSourceSize) &&
-                (operation.expectedSourceModified <= 0 || current.lastModified == operation.expectedSourceModified)) {
-                "The source file changed since preview. Refresh the preview."
+        // Only the Android local-storage provider gets the cached fast path. Its
+        // native move rejects occupied targets and rename chooses a unique name.
+        // All other providers retain a fresh destination listing before mutation.
+        val reuseChildren = operation.verifySourceIdentity &&
+            sourceParent.authority == LOCAL_STORAGE_AUTHORITY &&
+            targetParent.authority == LOCAL_STORAGE_AUTHORITY
+        if (!reuseChildren) invalidateChildren(targetParent)
+        try {
+            if (operation.verifySourceIdentity) {
+                val current = requireNotNull(queryDocument(source)) { "The source file no longer exists." }
+                check(!current.isDirectory && current.name == operation.originalName &&
+                    (operation.expectedSourceSize < 0 || current.size == operation.expectedSourceSize) &&
+                    (operation.expectedSourceModified <= 0 || current.lastModified == operation.expectedSourceModified)) {
+                    "The source file changed since preview. Refresh the preview."
+                }
             }
-        }
-        check(findChildrenByName(targetParent, operation.newName).isEmpty()) {
-            "A destination file with this name already exists."
-        }
-        val afterUri = when (operation.operationType) {
-            OperationType.RENAME -> rename(source, operation.newName, operation.originalName)
-            OperationType.MOVE,
-            OperationType.MOVE_AND_RENAME,
-            -> moveRenameOrCopy(
-                source = source,
-                sourceParent = sourceParent,
-                targetParent = targetParent,
-                originalName = operation.originalName,
-                targetName = operation.newName,
+            check(findChildrenByName(targetParent, operation.newName).isEmpty()) {
+                "A destination file with this name already exists."
+            }
+            val target = when (operation.operationType) {
+                OperationType.RENAME -> rename(source, operation.newName, operation.originalName)
+                    .let { MutationTarget(it.uri, it) }
+                OperationType.MOVE,
+                OperationType.MOVE_AND_RENAME,
+                -> moveRenameOrCopy(
+                    source = source,
+                    sourceParent = sourceParent,
+                    targetParent = targetParent,
+                    originalName = operation.originalName,
+                    targetName = operation.newName,
+                )
+                OperationType.SKIP -> error("Skipped operations cannot be applied.")
+            }
+            // rename() already queried and verified the returned document. Reuse
+            // that exact metadata for the durable undo record instead of querying twice.
+            val after = target.record ?: if (operation.verifySourceIdentity) {
+                runCatching { queryDocument(target.uri) }.getOrNull()
+            } else null
+            if (reuseChildren && after != null && after.documentId.isNotBlank() &&
+                after.name == operation.newName && !after.isDirectory) {
+                // Cache bookkeeping must not turn an already completed mutation into a failure.
+                try {
+                    updateCachedChildren(source, sourceParent, targetParent, after)
+                } catch (_: IllegalArgumentException) {
+                    childCache.clear()
+                    directoryPathCache.clear()
+                    localMutationsSinceRefresh = 0
+                }
+            } else {
+                invalidateChildren(sourceParent)
+                invalidateChildren(targetParent)
+            }
+            return DocumentMutation(
+                beforeUri = operation.sourceUri,
+                beforeParentUri = operation.sourceParentUri,
+                beforeName = operation.originalName,
+                afterUri = target.uri.toString(),
+                afterParentUri = targetParent.toString(),
+                afterName = operation.newName,
+                createdDirectoryUris = emptyList(),
+                operation = operation,
+                afterSize = if (operation.verifySourceIdentity) after?.size ?: -1 else -1,
+                afterModified = if (operation.verifySourceIdentity) after?.lastModified ?: 0 else 0,
             )
-            OperationType.SKIP -> error("Skipped operations cannot be applied.")
+        } catch (error: Exception) {
+            // Failed moves, copies or rollbacks may have changed the filesystem.
+            // Never reuse a snapshot whose state is uncertain.
+            invalidateChildren(sourceParent)
+            invalidateChildren(targetParent)
+            throw error
         }
-        invalidateChildren(sourceParent)
-        invalidateChildren(targetParent)
-        val after = if (operation.verifySourceIdentity) runCatching { queryDocument(afterUri) }.getOrNull() else null
-        return DocumentMutation(
-            beforeUri = operation.sourceUri,
-            beforeParentUri = operation.sourceParentUri,
-            beforeName = operation.originalName,
-            afterUri = afterUri.toString(),
-            afterParentUri = targetParent.toString(),
-            afterName = operation.newName,
-            createdDirectoryUris = emptyList(),
-            operation = operation,
-            afterSize = after?.size ?: -1,
-            afterModified = after?.lastModified ?: 0,
-        )
     }
 
     override fun undo(mutation: DocumentMutation) {
@@ -190,6 +222,8 @@ class SafDocumentGateway(context: Context) : DocumentGateway {
             invalidateChildren(currentParent)
             invalidateChildren(originalParent)
         } catch (error: Exception) {
+            invalidateChildren(currentParent)
+            invalidateChildren(originalParent)
             recreatedParent?.createdDirectoryUris
                 ?.asReversed()
                 ?.forEach { deleteDirectoryIfEmpty(it, null) }
@@ -229,6 +263,9 @@ class SafDocumentGateway(context: Context) : DocumentGateway {
 
     override fun resetOperationCounters() {
         counters = ProviderOperationCounters()
+        childCache.clear()
+        directoryPathCache.clear()
+        localMutationsSinceRefresh = 0
     }
 
     private fun moveRenameOrCopy(
@@ -237,7 +274,7 @@ class SafDocumentGateway(context: Context) : DocumentGateway {
         targetParent: Uri,
         originalName: String,
         targetName: String,
-    ): Uri {
+    ): MutationTarget {
         val canMove = movePolicy.shouldAttemptDirectMove(
             sourceUri = source.toString(),
             targetParentUri = targetParent.toString(),
@@ -246,59 +283,75 @@ class SafDocumentGateway(context: Context) : DocumentGateway {
         if (canMove) {
             val moved = tryDirectMove(source, sourceParent, targetParent)
             if (moved != null) {
-                if (originalName == targetName) return moved
+                if (originalName == targetName) return MutationTarget(moved)
                 return try {
-                    rename(moved, targetName, originalName)
+                    rename(moved, targetName, originalName).let { MutationTarget(it.uri, it) }
                 } catch (error: Exception) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                        runCatching {
-                            DocumentsContract.moveDocument(resolver, moved, targetParent, sourceParent)
+                    // The moved URI must use the destination grant for rollback as well.
+                    try {
+                        checkNotNull(DocumentsContract.moveDocument(resolver, moved, targetParent, sourceParent)) {
+                            "The document provider declined the rollback."
                         }
+                    } catch (rollbackError: Exception) {
+                        error.addSuppressed(rollbackError)
+                        throw IllegalStateException(
+                            "Rename failed after moving the file. It may still be in the destination folder; check it before retrying.",
+                            error,
+                        )
                     }
                     throw error
                 }
             }
         }
         counters = counters.copy(copyDeleteFallbacks = counters.copyDeleteFallbacks + 1)
-        return Uri.parse(
+        return MutationTarget(Uri.parse(
             verifiedCopyDelete.transfer(
                 sourceUri = source.toString(),
                 targetParentUri = targetParent.toString(),
                 targetName = targetName,
             ),
-        )
+        ))
     }
 
     private fun tryDirectMove(source: Uri, sourceParent: Uri, targetParent: Uri): Uri? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return null
-        return try {
-            val moved = DocumentsContract.moveDocument(resolver, source, sourceParent, targetParent)
-            if (moved == null) movePolicy.recordUnsupported(source.authority)
-            moved?.also {
-                counters = counters.copy(moves = counters.moves + 1)
-            }
+        val moved = try {
+            DocumentsContract.moveDocument(resolver, source, sourceParent, targetParent)
         } catch (_: FileNotFoundException) {
-            null
+            return null
         } catch (_: UnsupportedOperationException) {
             movePolicy.recordUnsupported(source.authority)
-            null
+            return null
         } catch (_: IllegalArgumentException) {
             movePolicy.recordUnsupported(source.authority)
-            null
+            return null
         }
+        if (moved == null) {
+            movePolicy.recordUnsupported(source.authority)
+            return null
+        }
+        counters = counters.copy(moves = counters.moves + 1)
+        // AOSP may construct the returned URI using the source tree. After moving
+        // outside that tree, it is no longer authorized even with both grants held.
+        // Reuse the returned document ID, not the old ID or a guessed filename.
+        // Keep this outside the native-move catch block: a move already happened.
+        return DocumentsContract.buildDocumentUriUsingTree(
+            targetParent,
+            DocumentsContract.getDocumentId(moved),
+        )
     }
 
-    private fun rename(uri: Uri, name: String, rollbackName: String): Uri {
+    private fun rename(uri: Uri, name: String, rollbackName: String): DocumentRecord {
         val renamed = requireNotNull(DocumentsContract.renameDocument(resolver, uri, name)) {
             "The document provider declined the rename."
         }
-        val actualName = queryDocument(renamed)?.name
-        if (actualName != name) {
+        val actual = queryDocument(renamed)
+        if (actual == null || actual.name != name) {
             runCatching { DocumentsContract.renameDocument(resolver, renamed, rollbackName) }
             error("The document provider changed the requested destination name.")
         }
         counters = counters.copy(renames = counters.renames + 1)
-        return renamed
+        return actual
     }
 
     private fun resolvePath(root: Uri, relativePath: String): Uri? {
@@ -383,6 +436,51 @@ class SafDocumentGateway(context: Context) : DocumentGateway {
 
     private fun invalidateChildren(parent: Uri) {
         childCache.remove(parent.toString())
+        // The same directory can be selected under two different tree grants.
+        if (parent.authority == LOCAL_STORAGE_AUTHORITY) {
+            val parentId = DocumentsContract.getDocumentId(parent)
+            childCache.keys.removeAll { key ->
+                val cached = Uri.parse(key)
+                cached.authority == parent.authority && DocumentsContract.getDocumentId(cached) == parentId
+            }
+        }
+    }
+
+    private fun updateCachedChildren(
+        source: Uri,
+        sourceParent: Uri,
+        targetParent: Uri,
+        after: DocumentRecord,
+    ) {
+        val sourceId = DocumentsContract.getDocumentId(source)
+        val sourceParentId = DocumentsContract.getDocumentId(sourceParent)
+        val targetParentId = DocumentsContract.getDocumentId(targetParent)
+        // Update every cached alias with a URI built using that alias's grant.
+        childCache.entries.forEach { entry ->
+            val parent = Uri.parse(entry.key)
+            if (parent.authority == LOCAL_STORAGE_AUTHORITY) {
+                val parentId = DocumentsContract.getDocumentId(parent)
+                if (parentId == sourceParentId || parentId == targetParentId) {
+                    entry.setValue(buildList {
+                        addAll(entry.value.filterNot {
+                            (parentId == sourceParentId && it.documentId == sourceId) ||
+                                (parentId == targetParentId && it.documentId == after.documentId)
+                        })
+                        if (parentId == targetParentId) {
+                            add(after.copy(uri = DocumentsContract.buildDocumentUriUsingTree(parent, after.documentId)))
+                        }
+                    })
+                }
+            }
+        }
+        // Bound snapshot lifetime to reduce stale results from other apps. Source
+        // identity and the provider's exact final filename are still checked per file.
+        localMutationsSinceRefresh++
+        if (localMutationsSinceRefresh >= LOCAL_REFRESH_INTERVAL) {
+            childCache.clear()
+            directoryPathCache.clear()
+            localMutationsSinceRefresh = 0
+        }
     }
 
     private fun pathCacheKey(root: Uri, path: String): String =
@@ -425,6 +523,8 @@ class SafDocumentGateway(context: Context) : DocumentGateway {
             DocumentsContract.deleteDocument(resolver, Uri.parse(uri))
     }
 
+    private data class MutationTarget(val uri: Uri, val record: DocumentRecord? = null)
+
     private data class DocumentRecord(
         val documentId: String,
         val uri: Uri,
@@ -439,6 +539,8 @@ class SafDocumentGateway(context: Context) : DocumentGateway {
     }
 
     private companion object {
+        const val LOCAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
+        const val LOCAL_REFRESH_INTERVAL = 32
         val DOCUMENT_PROJECTION = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
