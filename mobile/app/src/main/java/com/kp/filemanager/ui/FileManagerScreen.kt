@@ -323,7 +323,7 @@ private fun AppBottomNavigation(
     modifier: Modifier = Modifier,
 ) {
     NavigationBar(modifier = modifier) {
-        AppDestination.entries.forEach { destination ->
+        AppDestination.navigationDestinations.forEach { destination ->
             NavigationBarItem(
                 selected = selected == destination,
                 onClick = { onSelected(destination) },
@@ -349,7 +349,7 @@ private fun AppNavigationRail(
             modifier = Modifier.fillMaxHeight(),
             verticalArrangement = Arrangement.Center,
         ) {
-            AppDestination.entries.forEach { destination ->
+            AppDestination.navigationDestinations.forEach { destination ->
                 NavigationRailItem(
                     selected = selected == destination,
                     onClick = { onSelected(destination) },
@@ -385,7 +385,7 @@ private fun ExpandedNavigation(
                 ),
                 style = MaterialTheme.typography.titleLarge,
             )
-            AppDestination.entries.forEach { destination ->
+            AppDestination.navigationDestinations.forEach { destination ->
                 val isSelected = selected == destination
                 Surface(
                     onClick = { onSelected(destination) },

@@ -1,7 +1,7 @@
 <!--
 Path: CODEBASE_STRUCTURE.md
 Purpose: Automatically generated repository structure, file catalog, and metadata validation report.
-Last changed: 2026-11-24, regenerated repository structure and metadata catalog.
+Last changed: 2026-12-03, regenerated repository structure and metadata catalog.
 Run: python tools/map_codebase.py
 -->
 
@@ -12,15 +12,17 @@ Run: python tools/map_codebase.py
 ## Repository
 
 - Name: `KP-File Manager`
-- Generated: `2026-11-24T02:04:08+01:00`
+- Generated: `2026-12-03T01:24:05+01:00`
 - Filtering: `Git tracked/unignored files`
 - Git branch: `main`
-- Git revision: `69e88231facb`
+- Git revision: `5a58187b7e27`
 
 ## Part 1: Compact File Tree
 
 ```text
 KP-File Manager/
+├── .vscode/
+│   └── settings.json
 ├── desktop/
 │   ├── config/
 │   │   └── categories.json
@@ -122,6 +124,7 @@ KP-File Manager/
 │   │   │                       │   ├── MediaOrganizationTest.kt
 │   │   │                       │   └── ProgressReporterTest.kt
 │   │   │                       ├── export/
+│   │   │                       │   ├── ExportHistoryTest.kt
 │   │   │                       │   ├── ProtectedExportPlannerTest.kt
 │   │   │                       │   └── ShizukuShellTest.kt
 │   │   │                       └── ui/
@@ -157,16 +160,17 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### Catalog Validation
 
-- Cataloged files: 87
-- Text/header-capable files: 86
-- Headers found: 78
-- Complete valid headers: 18
-- Files with header warnings: 68
+- Cataloged files: 89
+- Text/header-capable files: 88
+- Headers found: 79
+- Complete valid headers: 22
+- Files with header warnings: 66
 - Binary/non-UTF-8/symlink files without inspected headers: 1
 
 #### Header Warnings
 
 - `.gitignore`: Missing top-of-file metadata comment.
+- `.vscode/settings.json`: Missing top-of-file metadata comment.
 - `desktop/config/categories.json`: Missing top-of-file metadata comment.
 - `desktop/pyproject.toml`: Missing top-of-file metadata comment.
 - `desktop/README.md`: Missing Path metadata.
@@ -203,9 +207,6 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 - `desktop/tests/test_core.py`: Missing Path metadata.
 - `desktop/tests/test_core.py`: Missing Purpose metadata.
 - `desktop/tests/test_core.py`: Missing Last changed metadata.
-- `docs/FEATURES.md`: Missing Path metadata.
-- `docs/FEATURES.md`: Missing Purpose metadata.
-- `docs/FEATURES.md`: Missing Last changed metadata.
 - `mobile/app/src/main/AndroidManifest.xml`: Missing Path metadata.
 - `mobile/app/src/main/AndroidManifest.xml`: Missing Purpose metadata.
 - `mobile/app/src/main/AndroidManifest.xml`: Missing Last changed metadata.
@@ -344,20 +345,18 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 - `mobile/gradlew`: Missing Purpose metadata.
 - `mobile/gradlew`: Missing Last changed metadata.
 - `mobile/gradlew.bat`: Missing top-of-file metadata comment.
-- `mobile/README.md`: Missing Path metadata.
-- `mobile/README.md`: Missing Purpose metadata.
-- `mobile/README.md`: Missing Last changed metadata.
 - `mobile/run_checks.bat`: Missing top-of-file metadata comment.
 - `mobile/settings.gradle.kts`: Missing Path metadata.
 - `mobile/settings.gradle.kts`: Missing Purpose metadata.
 - `mobile/settings.gradle.kts`: Missing Last changed metadata.
-- `README.md`: Missing Path metadata.
-- `README.md`: Missing Purpose metadata.
-- `README.md`: Missing Last changed metadata.
 
 ### Catalog Entries
 
 ### `.gitignore`
+
+- Metadata: missing top-of-file metadata comment.
+
+### `.vscode/settings.json`
 
 - Metadata: missing top-of-file metadata comment.
 
@@ -441,19 +440,18 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### `docs/FEATURES.md`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Feature overview for the desktop and Android applications.
+- Last changed: 2026-11-24, update protected export performance and undo documentation.
 
 ### `docs/PROTECTED_EXPORT.md`
 
 - Purpose: Describes protected export behavior, safety and device validation.
-- Last changed: 2026-11-24, document the authorized legacy fallback and startup troubleshooting.
+- Last changed: 2026-11-24, document direct path-only undo and retained partials.
 
 ### `docs/PROTECTED_EXPORT_VALIDATION.md`
 
 - Purpose: Records protected export validation and remaining device checks.
-- Last changed: 2026-11-24, add fallback transport device checks.
+- Last changed: 2026-11-24, document direct path-only undo validation and remaining device checks.
 
 ### `mobile/app/build.gradle.kts`
 
@@ -579,28 +577,28 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### `mobile/app/src/main/java/com/kp/filemanager/export/ExportJournal.kt`
 
-- Purpose: Durable atomic transaction journal for crash cleanup and reversible protected exports.
-- Last changed: 2026-11-23, introduce crash-safe export records.
+- Purpose: Atomic per-session transfer history, migration and pending-operation records.
+- Last changed: 2026-11-24, allow retry of interrupted restores through recorded paths.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/export/ProtectedExportModels.kt`
 
 - Purpose: Strict source/destination rules and selection-ready KP organizer plans for protected media.
-- Last changed: 2026-11-23, introduce protected media exporting.
+- Last changed: 2026-11-24, remove temporary preview models; retain validation for existing recovery records.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/export/ProtectedExportRepository.kt`
 
 - Purpose: Transactional Shizuku export with byte progress, verified copies, non-clobber publishing and recovery.
-- Last changed: 2026-11-23, add protected source to KP organizer pipeline.
+- Last changed: 2026-11-24, restore recorded paths with a direct non-clobber move and path-only recovery.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/export/ProtectedExportScreen.kt`
 
 - Purpose: Responsive Material 3 protected media export with selection, detailed previews and live byte progress.
-- Last changed: 2026-11-24, distinguish Shizuku authorization from verified folder access.
+- Last changed: 2026-11-24, explain direct undo and allow retry of pending restores.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/export/ProtectedExportViewModel.kt`
 
 - Purpose: Lifecycle-safe selection, permission, scan, transfer, cancel, restore and progress state.
-- Last changed: 2026-11-24, align permission guidance with the authorization-only check.
+- Last changed: 2026-11-24, describe direct path-based undo.
 
 ### `mobile/app/src/main/java/com/kp/filemanager/export/ShizukuShell.kt`
 
@@ -739,10 +737,15 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 - Header warning: Missing Purpose metadata.
 - Header warning: Missing Last changed metadata.
 
+### `mobile/app/src/test/java/com/kp/filemanager/export/ExportHistoryTest.kt`
+
+- Purpose: Regression coverage for reversible session state and completed-file progress.
+- Last changed: 2026-11-24, cover direct path-based undo and pending restore retries.
+
 ### `mobile/app/src/test/java/com/kp/filemanager/export/ProtectedExportPlannerTest.kt`
 
 - Purpose: Regression tests for cross-folder subtitle matching, KP output names and fail-closed conflicts.
-- Last changed: 2026-11-23, add protected export coverage.
+- Last changed: 2026-11-24, test occupied-target application without reparsing media.
 
 ### `mobile/app/src/test/java/com/kp/filemanager/export/ShizukuShellTest.kt`
 
@@ -803,9 +806,8 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### `mobile/README.md`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Android setup, features and validation instructions.
+- Last changed: 2026-11-24, update protected export performance and undo documentation.
 
 ### `mobile/run_checks.bat`
 
@@ -819,9 +821,8 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### `README.md`
 
-- Header warning: Missing Path metadata.
-- Header warning: Missing Purpose metadata.
-- Header warning: Missing Last changed metadata.
+- Purpose: Workspace overview and operating instructions.
+- Last changed: 2026-11-24, update protected export performance and undo documentation.
 
 ### `tools/codebase_packager.py`
 
@@ -846,15 +847,15 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 
 ### Repository Statistics
 
-- Files: 87
-- Directories: 41
-- Kotlin/Java source files: 49
+- Files: 89
+- Directories: 42
+- Kotlin/Java source files: 50
 - SQLDelight files: 0
-- Text lines: 15,129
+- Text lines: 15,961
 
 #### File Types
 
-- `.kt`: 46
+- `.kt`: 47
 - `.py`: 13
 - `.md`: 6
 - `.xml`: 5
@@ -862,8 +863,8 @@ Catalog metadata is extracted only from the leading metadata comment in each fil
 - `.kts`: 3
 - `.properties`: 3
 - `[no extension]`: 2
+- `.json`: 2
 - `.toml`: 2
-- `.json`: 1
 - `.pro`: 1
 - `.aidl`: 1
 - `.jar`: 1

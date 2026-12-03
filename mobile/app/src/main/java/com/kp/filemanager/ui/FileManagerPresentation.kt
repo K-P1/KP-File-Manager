@@ -16,7 +16,12 @@ enum class AppDestination(
     PROTECTED_EXPORT("Protected Export", "Export"),
     BATCH_RENAME("Batch Rename", "Rename"),
     FIND_AND_REPLACE("Find & Replace", "Replace"),
-    SETTINGS("Settings"),
+    SETTINGS("Settings");
+
+    companion object {
+        val navigationDestinations: List<AppDestination>
+            get() = entries.filterNot { it == PROTECTED_EXPORT }
+    }
 }
 
 enum class ReviewFilter(val label: String) {
